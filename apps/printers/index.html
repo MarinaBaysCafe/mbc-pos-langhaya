@@ -79,7 +79,7 @@
       <label class="check" id="cutRow"><input type="checkbox" id="fCut"> Cut paper after printing</label>
       <div class="sect sm" id="drawerSect">Cash drawer</div>
       <div class="frow" id="drawerRow"><label for="fDrawer">Drawer on this printer</label>
-        <select class="field" id="fDrawer"><option value="off">None</option><option value="all">Open on every charge</option><option value="cash">Open on cash sales only</option></select></div>
+        <select class="field" id="fDrawer"><option value="off">None</option><option value="cash">Open on cash and split payments</option></select></div>
       <div class="frow" id="drawerPinRow"><label for="fDrawerPin">Drawer cable pin</label>
         <select class="field" id="fDrawerPin"><option value="0">Pin 2 (most drawers)</option><option value="1">Pin 5 (try if pin 2 does nothing)</option></select>
         <button class="devbtn ml6" id="drawerTest" type="button">Test</button></div>
@@ -201,7 +201,7 @@ MBShift.ready(function () {
     $('fName').value = p.name; $('fType').value = p.type;
     $('fWidth').value = P.paperOf(p.width).id; $('fAlign').value = P.ALIGNS[p.align] ? p.align : 'center'; $('fCopies').value = String(p.copies);
     $('fCut').checked = !!p.cut;
-    $('fDrawer').value = p.drawer || 'off'; $('fDrawerPin').value = String(p.drawerPin ? 1 : 0);
+    $('fDrawer').value = p.drawer && p.drawer !== 'off' ? 'cash' : 'off'; $('fDrawerPin').value = String(p.drawerPin ? 1 : 0);
     $('kCounter').checked = p.kinds.indexOf('counter') !== -1;
     $('kExpense').checked = p.kinds.indexOf('expense') !== -1;
     $('kPos').checked = p.kinds.indexOf('pos') !== -1;

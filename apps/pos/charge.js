@@ -337,11 +337,11 @@
         lastSale = sale; printed = {}; ctx.finishOrder(); storageNudge();
         ctx.setMode('done'); renderDone();
         var cash = S.cashOf(sale) > 0;
+        // drawer printers that are not printing this receipt still open the drawer
+        if (MBPrinter.hasDrawer()) MBPrinter.openDrawer({ cash: cash, skipReceiptPrinters: cfg.autoPrint }).then(function (m) { if (m) D.toast(m); }).catch(function () {});
         if (cfg.autoPrint) {
           MBPrinter.print('pos', function (p) { S.saleReceipt(p, sale); }, { sale: true, cash: cash }).then(function (m) { if (m) D.toast(m); if (window.MBPrintQ) MBPrintQ.result(sale.id, 'sale', m); }).catch(function (e) { if (window.MBPrintQ) MBPrintQ.fail(sale.id, 'sale', 'Could not print: ' + (e && e.message)); });      // the order is already saved; a receipt that did not print waits in the print queue
         }
-        // drawer printers that are not printing this receipt still open the drawer
-        if (MBPrinter.hasDrawer()) MBPrinter.openDrawer({ cash: cash, skipReceiptPrinters: cfg.autoPrint }).then(function (m) { if (m) D.toast(m); }).catch(function () {});
       } finally { charging = false; var gb2 = $('payGo'); if (gb2 && gb2.isConnected) gb2.disabled = false; }
     }
     function copyLabel(k) {
