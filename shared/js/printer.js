@@ -185,11 +185,26 @@
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   /* ---------- Bluetooth LE ---------- */
+  /* Bluetooth allows one operation at a time, so every connect and send waits its turn. */
+  var bleTail = Promise.resolve();
+  function bleLock(job) { var run = bleTail.then(job); bleTail = run.catch(function () {}); return run; }
+  // a Bluetooth call that never answers must not block the line for good
+  function within(promise, ms) {
+    return new Promise(function (ok, no) {
+      var t = setTimeout(function () { no(new Error('Bluetooth printer did not answer')); }, ms);
+      promise.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); no(e); });
+    });
+  }
+  // forget a connection that failed, so the next try starts fresh
+  function drop(pr) {
+    var c = conns[pr.id]; delete conns[pr.id];
+    if (c && c.device) { try { c.device.gatt.disconnect(); } catch (e) {} }
+  }
   async function openBLE(pr, device) {
-    var server = await device.gatt.connect();
-    var services = await server.getPrimaryServices(), ch = null;
+    var server = await within(device.gatt.connect(), 10000);
+    var services = await within(server.getPrimaryServices(), 10000), ch = null;
     for (var i = 0; i < services.length && !ch; i++) {
-      var chars = await services[i].getCharacteristics();
+      var chars = await within(services[i].getCharacteristics(), 10000);
       for (var j = 0; j < chars.length; j++) {
         var c = chars[j];
         if (c.uuid.indexOf('00002a') === 0) continue;
@@ -197,7 +212,16 @@
       }
     }
     if (!ch) { try { device.gatt.disconnect(); } catch (e) {} throw new Error('Printer found, but its printing channel is not recognized. Try the RawBT option instead'); }
-    device.addEventListener('gattserverdisconnected', function () { delete conns[pr.id]; if (pr.devName && !pr._unpaired) setTimeout(function () { connectBLE(pr, false).catch(function () {}); }, 1500); });
+    device._mbPr = pr;
+    if (!device._mbListening) { // add once per device, or every reconnect stacks another listener
+      device._mbListening = true;
+      device.addEventListener('gattserverdisconnected', function () {
+        if (device.gatt.connected) return;
+        Object.keys(conns).forEach(function (id) { if (conns[id].device === device) delete conns[id]; });
+        var p = device._mbPr;
+        if (p.devName && !p._unpaired) setTimeout(function () { bleLock(function () { return connectBLE(p, false); }).catch(function () {}); }, 1500);
+      });
+    }
     pr.devName = device.name || pr.devName; save();
     conns[pr.id] = { device: device, char: ch };
     return conns[pr.id];
@@ -219,12 +243,13 @@
     var size = 20, noResp = !!c.char.properties.writeWithoutResponse;
     for (var i = 0; i < bytes.length; i += size) {
       var chunk = new Uint8Array(bytes.slice(i, i + size));
-      if (noResp && c.char.writeValueWithoutResponse) await c.char.writeValueWithoutResponse(chunk);
-      else if (c.char.writeValueWithResponse) await c.char.writeValueWithResponse(chunk);
-      else await c.char.writeValue(chunk);
+      if (noResp && c.char.writeValueWithoutResponse) await within(c.char.writeValueWithoutResponse(chunk), 10000);
+      else if (c.char.writeValueWithResponse) await within(c.char.writeValueWithResponse(chunk), 10000);
+      else await within(c.char.writeValue(chunk), 10000);
       await sleep(15);
     }
   }
+  function writeBLE(pr, bytes) { return bleLock(async function () { await sendBLE(await connectBLE(pr, false), bytes); }); }
 
   /* ---------- USB ---------- */
   async function openUSB(pr, forcePicker) {
@@ -301,17 +326,17 @@
 
   /* ---------- sending ---------- */
   /* Cash drawer: ESC p m t1 t2 pulses the drawer connected to the printer's RJ11/RJ12 port.
-     pr.drawer: 'off' | 'all' (every charge) | 'cash' (cash sales only). pr.drawerPin: 0 (pin 2) or 1 (pin 5). */
+     pr.drawer: 'off' | 'cash' (only when cash is paid, including split). An older 'all' setting works the same as 'cash'. pr.drawerPin: 0 (pin 2) or 1 (pin 5). */
   function kickBytes(pr) { return [0x1b, 0x70, pr.drawerPin ? 1 : 0, 0x19, 0xfa]; }
   function wantKick(pr, opts) {
     if (!opts || !opts.sale || pr.type === 'dialog') return false;
-    return pr.drawer === 'all' || (pr.drawer === 'cash' && !!opts.cash);
+    return !!pr.drawer && pr.drawer !== 'off' && !!opts.cash;
   }
   async function sendTo(pr, fn, opts) {
     var lines = build(fn, pr.width), bytes = [];
     for (var i = 0; i < (pr.copies || 1); i++) bytes = bytes.concat(toBytes(lines, pr));
-    if (wantKick(pr, opts)) bytes = bytes.concat(kickBytes(pr));
-    if (pr.type === 'ble') await sendBLE(await connectBLE(pr, false), bytes);
+    if (wantKick(pr, opts)) bytes = kickBytes(pr).concat(bytes); // first, so the drawer opens as printing starts
+    if (pr.type === 'ble') await writeBLE(pr, bytes);
     else if (pr.type === 'usb') await sendUSB(await openUSB(pr, false), bytes);
     else if (pr.type === 'rawbt') sendRawBT(bytes);
     else printDialog(lines, pr);
@@ -336,7 +361,7 @@
       try { await sendTo(direct[i], fn, opts); done.push(direct[i].name); }
       catch (e) {
         if (cancelled(e)) return '';
-        delete conns[direct[i].id];
+        drop(direct[i]);
         failed.push(direct[i].name + ': ' + ((e && e.message) || e));
         fallbackWidth = paperOf(direct[i].width).page ? 80 : direct[i].width; fallbackAlign = direct[i].align;
       }
@@ -389,26 +414,30 @@
   }
   // Reconnect to saved Bluetooth printers when a page opens, so the first receipt prints right away.
   function warm() {
-    state.printers.forEach(function (pr) { if (pr.type === 'ble' && pr.devName) connectBLE(pr, false).catch(function () {}); });
+    state.printers.forEach(function (pr) { if (pr.type === 'ble' && pr.devName) bleLock(function () { return connectBLE(pr, false); }).catch(function () {}); });
   }
   async function test(pr) { await sendTo(pr, testFn); }
   // send only the drawer pulse (no paper). Used by the Test button and the POS Drawer button.
   async function sendKick(pr) {
     var bytes = kickBytes(pr);
-    if (pr.type === 'ble') await sendBLE(await connectBLE(pr, false), bytes);
+    if (pr.type === 'ble') {
+      // one retry on a fresh connection. Safe here: a second pulse only opens the drawer again, nothing is printed twice
+      try { await writeBLE(pr, bytes); }
+      catch (e) { if (cancelled(e)) throw e; drop(pr); await sleep(500); await writeBLE(pr, bytes); }
+    }
     else if (pr.type === 'usb') await sendUSB(await openUSB(pr, false), bytes);
     else if (pr.type === 'rawbt') sendRawBT(bytes);
     else throw new Error('The print dialog cannot open a cash drawer');
   }
   async function testDrawer(pr) { await sendKick(pr); }
   function hasDrawer() { return state.printers.some(function (p) { return p.drawer && p.drawer !== 'off' && p.type !== 'dialog'; }); }
-  /* Open the drawer without printing. opts.sale: also respect "cash sales only". Returns a short message. */
+  /* Open the drawer without printing. Unless opts.manual, it opens only when opts.cash. Returns a short message. */
   async function openDrawer(opts) {
     opts = opts || {};
     var ps = state.printers.filter(function (p) {
       if (!p.drawer || p.drawer === 'off' || p.type === 'dialog') return false;
       if (opts.skipReceiptPrinters && p.kinds.indexOf('pos') !== -1) return false; // the receipt already carries the pulse
-      return opts.manual ? true : (p.drawer === 'all' || (p.drawer === 'cash' && !!opts.cash));
+      return !!opts.manual || !!opts.cash;
     });
     if (!ps.length) return '';
     var failed = '';
