@@ -100,7 +100,7 @@ The paper count sheets, kept on the phone and in the cafe's database (backed up,
 
 ## Printers and receipts (printers.html)
 
-- **Cash drawer:** plug the drawer into the printer's RJ11/RJ12 socket. In the printer's settings pick **Open on every charge** or **Open on cash sales only**, and press **Test**. If nothing opens, try **Pin 5**. A **Drawer** button then appears in the POS to open it without a sale (this is logged). Does not work with the print dialog.
+- **Cash drawer:** plug the drawer into the printer's RJ11/RJ12 socket. In the printer's settings pick **Open on cash and split payments** (e-wallet payments do not open it), and press **Test**. If nothing opens, try **Pin 5**. A **Drawer** button then appears in the POS to open it without a sale (this is logged). Does not work with the print dialog.
 - Add a printer (Bluetooth or USB) and choose it once. It stays paired until you press **Unpair**. Bluetooth printers reconnect by themselves when the POS opens or the link drops.
 - **Paper size:** 58, 76, 80 and 112 mm rolls, and A6, A5, A4 and Letter pages. Pages only work with the Print dialog type. For the Print dialog you can also choose where the receipt sits on the paper: Center (the default), Left or Right.
 - Web Bluetooth does not work in iPhone Safari. Use Chrome on Android or a computer.
