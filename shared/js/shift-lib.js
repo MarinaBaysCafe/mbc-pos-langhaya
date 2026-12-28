@@ -692,11 +692,12 @@
     var c = shifts.cur, h = shifts.hist[shifts.hist.length - 1], v = c ? c.startCash : (h ? h.startCash : null);
     return v == null ? '' : v;
   }
-  function start(cash, by) {
+  function start(cash, by, counts) {
     if (shifts.cur) return shifts.cur;
     var maxNo = allHistList().reduce(function (m, h) { return Math.max(m, h.no); }, 0);
     shifts.cur = { id: newId('shift'), no: Math.max(shifts.nextNo, maxNo + 1), openedAt: Date.now(), openedBy: String(by || '').trim(), startCash: r2(cash), pos: posName(), v: 1, u: Date.now(), sv: SCHEMA };
     if (TEST) shifts.cur.test = 1;
+    if (counts) shifts.cur.startCounts = counts;      // the bills and coins of the starting cash
     shifts.nextNo = shifts.cur.no + 1; rememberUser(shifts.cur.openedBy); saveShifts(); return shifts.cur;
   }
 
@@ -830,7 +831,7 @@
     var expected = r2(sh.startCash + cashPay - cashCor - paidOut);
     var actual = opts.actual === undefined || opts.actual === null || opts.actual === '' ? null : r2(opts.actual);
     return {
-      no: sh.no, store: STORE, pos: sh.pos || posName(), openedAt: sh.openedAt, openedBy: sh.openedBy || '',
+      no: sh.no, startCounts: sh.startCounts || null, store: STORE, pos: sh.pos || posName(), openedAt: sh.openedAt, openedBy: sh.openedBy || '',
       closedAt: opts.closedAt || null, closedBy: opts.closedBy || '', startCash: r2(sh.startCash),
       cashPayments: r2(cashPay), cashCorrected: r2(cashCor), paidOut: r2(paidOut), expected: expected, actual: actual,
       diff: actual === null ? null : r2(actual - expected),
@@ -840,9 +841,14 @@
       expenses: ex, expCash: r2(expCash), expOnline: r2(expOnline), byMethod: byMethod, drinks: drinks, cups: cups, lids: lids, stockUsed: stockUsed
     };
   }
-  function close(closedBy, actual, at) {
+  // counted: { counts: all the cash counted (closing cash and cash sales), left: the closing cash that stays in the drawer }
+  function close(closedBy, actual, at, counted) {
     var cur = shifts.cur; if (!cur) return null;
     var r = report(cur, { closedAt: at || Date.now(), closedBy: String(closedBy || '').trim(), actual: actual });
+    if (counted) {
+      r.endCounts = counted.counts; r.leftCounts = counted.left;
+      r.leftCash = DENOMS.reduce(function (t, d) { return t + d * (counted.left[d] || 0); }, 0);
+    }
     r.v = 1; r.u = Date.now(); r.sv = SCHEMA; if (cur.test) r.test = 1;
     shifts.hist.push(r); shifts.cur = null; rememberUser(r.closedBy); saveShifts();
     try { if (window.MBKitchen && window.MBKitchen.closeShift) window.MBKitchen.closeShift(r.no); } catch (e) {}      // tickets of this shift leave the kitchen board
@@ -885,6 +891,21 @@
 
   /* ---------- receipts (p is the printer's line builder) ---------- */
   function sortedKeys(o) { return Object.keys(o).sort(); }
+  // the bills and coins of the sales money: all the cash in the drawer less the starting cash left there
+  function salesCounts(r) {
+    if (!r.endCounts || !r.leftCounts) return null;
+    var o = {};
+    DENOMS.forEach(function (d) { var n = (r.endCounts[d] || 0) - (r.leftCounts[d] || 0); if (n > 0) o[d] = n; });
+    return o;
+  }
+  // one bill and coin count on a printed slip
+  function countSlip(p, title, c) {
+    if (!c) return;
+    var t = 0;
+    p.rule(); p.center(title); p.rule();
+    DENOMS.forEach(function (d) { if (c[d] > 0) { t += d * c[d]; p.row(d + ' x ' + c[d], num(d * c[d])); } });
+    p.row('Total', num(t), { b: true });
+  }
   function reportReceipt(p, r) {
     p.header(r.closedAt ? 'Shift report' : 'Shift report (still open)');
     p.text('Shift number: ' + r.no);
@@ -904,6 +925,9 @@
     p.row('Expected cash amount', num(r.expected));
     p.row('Actual cash amount', r.actual === null ? '-' : num(r.actual));
     p.row('Difference', r.diff === null ? '-' : (r.diff > 0 ? '+' : '') + num(r.diff), { b: true });
+    countSlip(p, 'Starting cash count', r.startCounts);
+    countSlip(p, 'Closing cash count', r.leftCounts);
+    countSlip(p, 'Cash sales count', salesCounts(r));
     p.rule(); p.center('Sales summary'); p.rule();
     p.row('Orders', String(r.orders));
     p.row('Gross sales', num(r.gross), { b: true });
@@ -917,6 +941,8 @@
       p.rule(); p.center('By payment method'); p.rule();
       r.byMethod.forEach(function (m) { p.row(m.name, num(m.amt)); });
     }
+    // what was sold: drinks by size, cups, lids and food
+    if (window.MBReports) window.MBReports.soldSlip(p, window.MBReports.soldList(r.no));
     p.rule(); p.center('Expenses'); p.rule();
     if (!r.expenses.length) p.text('No expenses');
     r.expenses.forEach(function (e) {
@@ -1043,6 +1069,6 @@
     shifts: function () { return shifts; }, saveShifts: saveShifts, index: cachedIndex, day: day, month: month, settleShift: settleShift, current: current, start: start, close: close, report: report, lastActual: lastActual,
     lastStart: lastStart, saveSales: saveSales, posName: posName, setPosName: setPosName, lastUser: lastUser, countedCash: countedCash, expensesBetween: expensesBetween,
     isDrink: isDrink, isFood: isFood, splitLines: splitLines, groupLines: groupLines, tagNo: tagNo,
-    reportReceipt: reportReceipt, saleReceipt: saleReceipt, kitchenReceipt: kitchenReceipt, orderReceipt: orderReceipt, typeText: typeText, foodLines: function (lines) { return splitLines(lines).food; }, receiptNo: receiptNo, isNewNo: isNewNo, cafe: cafe, nextQ: nextQ, correctPrompt: correctPrompt, modal: modal, ask: ask
+    reportReceipt: reportReceipt, countSlip: countSlip, salesCounts: salesCounts, saleReceipt: saleReceipt, kitchenReceipt: kitchenReceipt, orderReceipt: orderReceipt, typeText: typeText, foodLines: function (lines) { return splitLines(lines).food; }, receiptNo: receiptNo, isNewNo: isNewNo, cafe: cafe, nextQ: nextQ, correctPrompt: correctPrompt, modal: modal, ask: ask
   };
 })();
