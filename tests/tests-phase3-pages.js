@@ -59,7 +59,8 @@ async function blobBytes(w) { return new Promise(function (r) { var f = new w.Fi
   K.click(w, $('xBtn')); await sleep(100);
   ok(/X-read/.test($('sheet').textContent) && !/Net sales|Gross sales|Expected cash|Cash payments|Starting cash|Cups used/.test($('sheet').textContent), 'x-read: a cashier sees no gross, net or cash');
   K.click(w, $('sheet').querySelector('[data-close]'));
-  setv(w, $('shiftBody') && (K.click(w, $('endBtn')), $('enActual')), '1'); K.click(w, $('enOnly')); await sleep(100);
+  setv(w, $('shiftBody') && (K.click(w, $('endBtn')), $('sheet').querySelector('#enSales input[data-d="1"]')), '1'); K.click(w, $('enOnly')); await sleep(100);
+  if ($('mdlOk') && /does not match/.test(d.body.textContent)) { K.click(w, $('mdlOk')); await sleep(100); }
   ok(!!$('mdlOk') && !!js(w, 'marinabays_shifts_v1').cur, 'end shift: a cashier confirms the count first'); K.click(w, $('mdlOk')); await sleep(200);
   var after = $('shiftBody').textContent;
   ok(!js(w, 'marinabays_shifts_v1').cur && /Short|Over|Balanced/.test(after) && !!$('printResult') && !/Net sales|Gross sales|Expected cash/.test(after), 'end shift: a cashier sees only short or over'); ok(!/(Short|Over) \u20B1/.test(after), 'end shift: no amount for the cashier'); w.close();

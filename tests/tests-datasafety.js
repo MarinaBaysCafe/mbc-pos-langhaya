@@ -59,7 +59,7 @@ var SALES = { sales: [{ id: 's1', net: 100, lines: [{ name: 'x', qty: 1 }], t: D
   var CUR = { id: 'shift-a', no: 1, openedAt: Date.now() - 3600000, openedBy: 'Ana', startCash: 100, pos: 'POS 1' };
   dom = await K.open('apps/shift/', { seed: { marinabays_shifts_v1: { nextNo: 2, cur: CUR, hist: [] } } }); w = dom.window; d = w.document;
   ok(dom.errors.length === 0, 'shift page loads with no script errors (' + dom.errors.join('|') + ')');
-  K.click(w, d.getElementById('endBtn')); await K.sleep(30); K.type(w, d.getElementById('enActual'), '100'); K.click(w, d.getElementById('enOnly')); await K.sleep(120);
+  K.click(w, d.getElementById('endBtn')); await K.sleep(30); K.type(w, d.querySelector('#enSales input[data-d="100"]'), '1'); K.click(w, d.getElementById('enOnly')); await K.sleep(60); if (d.getElementById('mdlOk')) K.click(w, d.getElementById('mdlOk')); await K.sleep(120);
   ok(w.MBShift.current() === null && w.MBShift.shifts().hist.length === 1, 'the shift was closed');
   var save = [].slice.call(d.querySelectorAll('button')).filter(function (b) { return /^Save backup$/.test(b.textContent.trim()); })[0];
   ok(!!save && /Shift 1 ended/.test(d.body.textContent), 'after closing, a one-tap "Save backup" offer shows');
@@ -68,7 +68,7 @@ var SALES = { sales: [{ id: 's1', net: 100, lines: [{ name: 'x', qty: 1 }], t: D
   ok(/^marina-bays-backup-/.test(w.__downloaded || '') && w.MBBackup.daysSince() === 0, 'tapping it downloads the file and records the date');
   w.close();
   dom = await K.open('apps/shift/', { seed: { marinabays_shifts_v1: { nextNo: 2, cur: CUR, hist: [] } } }); w = dom.window; d = w.document;
-  K.click(w, d.getElementById('endBtn')); await K.sleep(30); K.type(w, d.getElementById('enActual'), '100'); K.click(w, d.getElementById('enOnly')); await K.sleep(120);
+  K.click(w, d.getElementById('endBtn')); await K.sleep(30); K.type(w, d.querySelector('#enSales input[data-d="100"]'), '1'); K.click(w, d.getElementById('enOnly')); await K.sleep(60); if (d.getElementById('mdlOk')) K.click(w, d.getElementById('mdlOk')); await K.sleep(120);
   var no = [].slice.call(d.querySelectorAll('button')).filter(function (b) { return /^Cancel$/.test(b.textContent.trim()); })[0]; if (no) { K.click(w, no); await K.sleep(60); }
   ok(!w.__downloaded && w.MBShift.shifts().hist.length === 1, 'declining the offer downloads nothing and the shift stays closed');
   w.close();

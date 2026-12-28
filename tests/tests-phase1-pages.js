@@ -70,14 +70,14 @@ async function seedDevice() {
   var live = { marinabays_shifts_v1: { nextNo: 2, hist: [], cur: { id: 'shift-a', no: 1, openedAt: Date.now() - 60000, openedBy: 'Ana', startCash: 500, pos: 'POS 1' } }, marinabays_held_v1: [{ id: 'h1', cart: [], t: 1 }] };
   dom = await K.open('apps/shift/', { seed: live, wait: 1000 }); w = dom.window; d = w.document;
   K.click(w, d.getElementById('endBtn')); await sleep(200);
-  var act = d.getElementById('enActual'); if (act) { act.value = '500'; act.dispatchEvent(new w.Event('input', { bubbles: true })); }
-  K.click(w, d.getElementById('enOnly')); await sleep(300);
+  var act = d.querySelector('#enSales input[data-d="500"]'); if (act) { act.value = '1'; act.dispatchEvent(new w.Event('input', { bubbles: true })); }
+  K.click(w, d.getElementById('enOnly')); await sleep(300); if (d.getElementById('mdlOk') && /Closing cash does not match/.test(d.body.textContent)) { K.click(w, d.getElementById('mdlOk')); await sleep(300); }
   ok(w.MBShift.current() != null && /held in the POS/.test(d.getElementById('toast').textContent), 'end shift: a held order blocks it, with a clear message (' + d.getElementById('toast').textContent + ')');
   w.close();
   live.marinabays_held_v1 = [];
   dom = await K.open('apps/shift/', { seed: live, wait: 1000 }); w = dom.window; d = w.document;
-  K.click(w, d.getElementById('endBtn')); await sleep(200); act = d.getElementById('enActual'); act.value = '500'; act.dispatchEvent(new w.Event('input', { bubbles: true }));
-  K.click(w, d.getElementById('enOnly')); await sleep(400);
+  K.click(w, d.getElementById('endBtn')); await sleep(200); act = d.querySelector('#enSales input[data-d="500"]'); act.value = '1'; act.dispatchEvent(new w.Event('input', { bubbles: true }));
+  K.click(w, d.getElementById('enOnly')); await sleep(400); if (d.getElementById('mdlOk') && /Closing cash does not match/.test(d.body.textContent)) { K.click(w, d.getElementById('mdlOk')); await sleep(400); }
   ok(w.MBShift.current() == null && w.MBShift.shifts().hist.length === 1, 'end shift: with nothing held it ends as before'); w.close();
   K.done();
 })().catch(function (e) { console.log('CRASH ' + (e && e.stack || e)); process.exit(1); });
