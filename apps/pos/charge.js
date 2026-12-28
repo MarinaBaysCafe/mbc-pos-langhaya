@@ -411,21 +411,22 @@
       try { var m = await MBPrinter.print('pos', function (p) { if (!queued) p.center('*** REPRINT ***'); S.saleReceipt(p, lastSale); }); if (m) D.toast(m); if (window.MBPrintQ) MBPrintQ.result(sid, 'sale', m); }
       finally { btn.disabled = false; btn.textContent = old; }
     }
+    var startCounts = {};
     function openStart() {
       ctx.setMode('start');
-      var last = S.lastStart();
       $('sheet').innerHTML = '<div class="sh-head"><div class="t"><b>Start a shift</b><span>Needed before a sale can be saved</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">' +
-        '<div class="help2">Sales, cash, and expenses are totaled for each shift. The starting cash is the same as last time. Change it only if the drawer starts with a different amount. Cash sales are the extra cash on top of it.</div>' +
-        '<div class="frow"><label for="stCash">Starting cash</label><input class="field num" id="stCash" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="' + esc(last) + '"></div>' +
+        '<div class="help2">Sales, cash, and expenses are totaled for each shift. Count the bills and coins of the starting cash in the drawer.</div>' +
+        '<div id="stCount"></div>' +
         '<div class="frow"><label for="stBy">Opened by</label><input class="field" id="stBy" type="text" maxlength="30" placeholder="Name" value="' + esc(S.lastUser()) + '" autocomplete="off"></div>' +
         '</div><div class="sh-foot"><button class="text-btn" data-close>Cancel</button><button class="primary" id="startGo">Start shift and charge</button></div>';
+      MBCount.mount($('stCount'), startCounts);
       ctx.openSheet();
     }
     async function doStart() {
-      var v = $('stCash').value.trim();
-      if (v === '' || isNaN(parseFloat(v)) || parseFloat(v) < 0) { D.toast('Enter the starting cash'); $('stCash').focus(); return; }
+      var cash = MBCount.total(startCounts);
+      if (!cash && !(await S.ask('You counted no cash. Start with ₱0.00?', 'Start with 0', 'Starting cash'))) return;
       var w = S.syncWarning('start'); if (w && !(await S.ask(w, 'Start anyway', 'Start the shift?'))) return;
-      S.start(parseFloat(v), $('stBy').value);
+      S.start(cash, $('stBy').value, MBCount.clean(startCounts)); startCounts = {};
       openCharge();
     }
     $('sheet').addEventListener('click', function (e) {
