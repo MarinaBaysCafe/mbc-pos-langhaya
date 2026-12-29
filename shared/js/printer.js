@@ -122,6 +122,8 @@
         if (l.length + rt.length + 1 > w) l = l.slice(0, Math.max(1, w - rt.length - 1));
         L.push({ s: l + spaces(w - l.length - rt.length) + rt, b: !!(o && o.b) });
       },
+      // a label with a writing line that runs to the edge of the paper
+      blank: function (l) { l = ascii(l); L.push({ s: l + repeat('_', Math.max(4, w - l.length)), b: false }); },
       rule: function (ch) { L.push({ s: repeat(ch || '-', w), b: false }); },
       logo: function () { if (window.MB_RECEIPT_LOGO && r.logo !== false) L.push({ s: '', b: false, img: true }); },
       feed: function (n) { for (var i = 0; i < (n || 1); i++) L.push({ s: '', b: false }); },

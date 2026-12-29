@@ -132,3 +132,48 @@ html body[class] .apps a.on { background: var(--harbor); color: #fff; }
 .syncchip.ok { background: #e9f5ee; border-color: #c4e3cf; color: #1b6b3a; }
 .syncchip.wait { background: #fff7e0; border-color: #efdca0; color: #8a5a00; }
 .syncchip.bad { background: #fbeceb; border-color: #efc9c5; color: var(--bad, #b3261e); }
+
+/* ---- shift records, cashier result and Z-reading ---- */
+.rp-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 14px 4px; }
+.rp-tile { padding: 12px 14px; border-radius: 14px; background: var(--paper); border: 1px solid var(--line); }
+.rp-tile span { display: block; font-size: 12px; color: var(--muted); }
+.rp-tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.rp-tile.wide { grid-column: 1 / -1; background: var(--harbor); border-color: var(--harbor); color: #fff; }
+.rp-tile.wide span { color: #cfe0e6; }
+.rp-tile.wide b { font: 400 36px var(--serif); }
+.rp-tile.good b { color: #2f6b4f; }
+.rp-tile.bad b { color: var(--bad); }
+.rp-card { margin: 12px 14px; padding-bottom: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.rp-card .sect { margin: 0; padding: 14px 16px 8px; }
+.rp-card .rrow { font-variant-numeric: tabular-nums; }
+.rp-card .rrow.strong { background: var(--cream); }
+.rp-result { margin: 0 14px 10px; padding: 18px; text-align: center; border-radius: 14px; background: #e6f0e9; color: #24543e; }
+.rp-result.bad { background: #f8e5e2; color: #8f231d; }
+.rp-result b { display: block; font: 400 32px var(--serif); }
+#histBody .prow { width: auto; margin: 10px 14px; padding: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; }
+#histBody .prow { width: calc(100% - 28px); }
+.rp-table { width: 100%; margin: 8px 0 12px; border-collapse: collapse; background: var(--paper); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.rp-table td { padding: 7px 12px; }
+.rp-table tr.gap td { border-top: 1px solid var(--line); }
+.rp-table tr.key td { background: var(--harbor); color: #fff; font-weight: 700; }
+.rp-badge { padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #e6f0e9; color: #24543e; }
+.rp-badge.bad { background: #f8e5e2; color: #8f231d; }
+
+/* ---- usability: applies to every page that loads this file ---- */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--tide, #2a7f94); outline-offset: 2px; }
+.top :focus-visible { outline-color: #fff; }
+/* the logo goes Home: show that with a back arrow and a full-size target */
+.top a.logo { align-items: center; gap: 6px; min-width: 44px; min-height: 44px; text-decoration: none; }
+.top a.logo::before { content: "\2039"; font-size: 28px; line-height: 1; color: currentColor; }
+/* finger-size controls */
+.secondary, .primary, .add-btn, .btn, .text-btn, .chip, .chips2 button { min-height: 44px; }
+.links a { min-height: 56px; }
+button, .tile, .links a, .bigbtn { touch-action: manipulation; }
+button:active:not(:disabled), .tile:active, .links a:active { transform: scale(.98); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+/* easier to read tables and long lists */
+table { font-variant-numeric: tabular-nums; }
+tbody tr:nth-child(even) { background: rgba(13, 58, 78, .035); }
+main { scroll-padding: 16px 0 88px; }
+.sheet .sh-foot { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+body.pg-home .tile span { font-size: 13px; }

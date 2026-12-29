@@ -177,7 +177,7 @@
     p.row('Report time', S.fmtDT(x.at));
     p.rule(); p.center('Sales so far'); p.rule();
     p.row('Orders', String(x.orders)); p.row('Items sold', String(x.items)); if (!x.blind) p.row('Gross sales', N(x.gross), { b: true });
-    p.row('Corrected orders', N(x.corrected)); if (x.refunded) p.row('Refunded orders', N(x.refunded)); p.row('Discounts', N(x.discounts)); p.row('Orders with a discount', String(x.discountCount)); if (!x.blind) p.row('Net sales', N(x.net), { b: true });
+    p.row('Voided orders', N(x.corrected)); if (x.refunded) p.row('Refunded orders', N(x.refunded)); p.row('Discounts', N(x.discounts)); p.row('Orders with a discount', String(x.discountCount)); if (!x.blind) p.row('Net sales', N(x.net), { b: true });
     p.row('E-wallet', N(x.ewallet));
     if (x.byMethod.length) { p.rule(); p.center('By payment method'); p.rule(); x.byMethod.forEach(function (m) { p.row(m.name, N(m.amt)); }); }
     if (!x.blind) { p.rule(); p.center('Cash drawer so far'); p.rule(); p.row('Starting cash', N(x.startCash)); p.row('Cash payments', N(x.cashPayments)); if (x.cashRefunded) p.row('Cash refunds', '-' + N(x.cashRefunded)); p.row('Paid out (expenses)', N(x.paidOut)); p.row('Expected cash now', N(x.expected), { b: true }); }
@@ -196,7 +196,7 @@
   }
   function itemsCsv(r) { var out = [['Item', 'Size', 'Quantity', 'Sales']]; r.rows.forEach(function (e) { out.push([e.name, 'All sizes', e.qty, P(e.cents)]); e.sizes.forEach(function (z) { if (e.sizes.length > 1 || z.opt) out.push([e.name, z.opt || 'Regular', z.qty, P(z.cents)]); }); }); out.push(['Total', '', r.totalQty, P(r.totalCents)]); return csv(out); }
   function taxCsv(t) {
-    var out = [['Date', 'First receipt', 'Last receipt', 'Orders', 'Gross sales', 'Senior discount', 'PWD discount', 'Other discounts', 'Net sales', 'VAT-exempt sales', 'VATable sales', 'VAT', 'Deleted orders', 'Corrected orders']];
+    var out = [['Date', 'First receipt', 'Last receipt', 'Orders', 'Gross sales', 'Senior discount', 'PWD discount', 'Other discounts', 'Net sales', 'VAT-exempt sales', 'VATable sales', 'VAT', 'Deleted orders', 'Voided orders']];
     t.rows.forEach(function (d) { out.push([d.date, d.first, d.last, d.orders, P(d.gross), P(d.senior), P(d.pwd), P(d.other), P(d.net), P(d.exempt), P(d.vatable), P(d.vat), d.deleted, d.corrected]); });
     var z = t.total; out.push(['Total', '', '', z.orders, P(z.gross), P(z.senior), P(z.pwd), P(z.other), P(z.net), P(z.exempt), P(z.vatable), P(z.vat), z.deleted, z.corrected]); return csv(out);
   }
@@ -204,7 +204,7 @@
     var out = [['Type', 'Count/Name', 'Amount']]; r.byType.forEach(function (x) { out.push(['Discount type', x.name, P(x.cents)]); }); r.byEmp.forEach(function (x) { out.push(['Employee', x.name, P(x.cents)]); });
     out.push([]); out.push(['Date', 'Receipt', 'Employee', 'Discount', 'Amount']); r.list.forEach(function (x) { out.push([x.date, x.rno, x.emp, x.type, P(x.cents)]); });
     out.push([]); out.push(['Deleted orders: date', 'Receipt', 'Amount', 'By', 'Reason', 'Manager PIN']); r.deleted.forEach(function (x) { out.push([x.date, x.rno, P(x.cents), x.by, x.why, x.mgr ? 'yes' : 'no']); });
-    out.push([]); out.push(['Corrected orders: date', 'Receipt', 'Amount', 'Employee']); r.corrected.forEach(function (x) { out.push([x.date, x.rno, P(x.cents), x.emp]); }); return csv(out);
+    out.push([]); out.push(['Voided orders: date', 'Receipt', 'Amount', 'Employee']); r.corrected.forEach(function (x) { out.push([x.date, x.rno, P(x.cents), x.emp]); }); return csv(out);
   }
   function marginCsv(m) {
     var out = [['Item', 'Quantity', 'Sales', 'Cost (today\'s recipe)', 'Margin', 'Margin %', 'Sold with no cost']]; m.rows.forEach(function (e) { out.push([e.name, e.qty, P(e.cents), P(e.cost), P(e.margin), e.pct, e.missing]); });

@@ -10,7 +10,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var lastMgrAt = 0;      // when a manager PIN was last accepted, so the next log line says so
   // delete, correct, mark corrected and manual discount need the manager PIN, when one is set. Other asks use the lock PIN.
-  function needsManager(o) { o = o || {}; return o.manager === true || (o.manager !== false && /^(delete|correct|mark\b.*\bcorrected|manual discount|restore)\b/i.test(String(o.title || ''))); }
+  function needsManager(o) { o = o || {}; return o.manager === true || (o.manager !== false && /^(delete|void|correct|mark\b.*\bcorrected|manual discount|restore)\b/i.test(String(o.title || ''))); }
   function log(action, detail, reason, ba) {
     var by = '', pos = '';
     try {

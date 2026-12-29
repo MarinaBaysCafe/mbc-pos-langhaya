@@ -54,54 +54,25 @@
     var d2 = pctC(grossC, pct);
     return { base: grossC, vatRemoved: 0, discount: d2, due: grossC - d2 };
   }
-  // several percent discounts: stacking off = only the biggest one counts; on = they add up, never above 100
-  function stackPct(list, allowStack) {
-    var t = 0, mx = 0;
-    list.forEach(function (p) { t += p; if (p > mx) mx = p; });
-    return allowStack ? Math.min(t, 100) : mx;
-  }
   // discount on one line: never more than the line itself
   function lineDiscount(lineC, kind, value) {
     var d = kind === 'pct' ? pctC(lineC, value) : toC(value);
     return Math.max(0, Math.min(d, lineC));
   }
-  /* Whole-order discount maths, in centavos.
-     lines:   [{ totalC, ld: { kind: 'pct'|'fixed', value, id, name } | null }]   (ld = the discount chosen on that cart line)
-     presets: [{ id, name, pct, scope: 'all' | <line index> }]                   (the preset toggles on the charge screen)
-     manual:  { kind: 'pct'|'peso', value }                                       ("Other discount")
-     rules:   { stack: true|false }   stack false = of several presets on the same part, only the biggest counts
-     Order: line discounts first, then presets and the manual discount on what is left. Nothing can go below zero.
-     Returns { grossC, lineC: [discount per line], totalC, recs: [{ id, name, pct, line, amtC, kind }] } where the recs add up to totalC. */
+  /* Discounts are given per item only, one per line, on ONE piece of that line. Nothing stacks and there is no whole-order discount.
+     lines: [{ totalC, oneC (price of one piece), ld: { kind: 'pct'|'fixed', value, id, name } | null }]
+     Returns { grossC, lineC: [discount per line], totalC, recs: [{ id, name, pct, line, amtC, kind }] } */
   function orderDiscount(input) {
-    var lines = input.lines || [], presets = input.presets || [], manual = input.manual || null, stack = !(input.rules && input.rules.stack === false);
-    var grossC = 0, lineC = [], remC = [], remTotal = 0, ldTotal = 0, recs = [], orderRecs = [];
-    lines.forEach(function (l, i) {
-      var d = l.ld ? lineDiscount(l.totalC, l.ld.kind, l.ld.value) : 0;
-      grossC += l.totalC; lineC.push(d); remC.push(l.totalC - d); remTotal += l.totalC - d; ldTotal += d;
+    var grossC = 0, totalC = 0, lineC = [], recs = [];
+    (input.lines || []).forEach(function (l, i) {
+      var d = l.ld ? lineDiscount(l.oneC == null ? l.totalC : l.oneC, l.ld.kind, l.ld.value) : 0;
+      grossC += l.totalC; totalC += d; lineC.push(d);
       if (d > 0) recs.push({ id: l.ld.id || 'custom', name: l.ld.name || (l.ld.kind === 'pct' ? l.ld.value + '%' : 'Discount'), pct: l.ld.kind === 'pct' ? Number(l.ld.value) : 0, line: i, amtC: d, kind: 'line' });
     });
-    function group(list, baseC, line) {
-      if (!list.length || baseC <= 0) return;
-      var pcts = list.map(function (p) { return Math.min(Math.max(Number(p.pct) || 0, 0), 100); });
-      var total = pctC(baseC, stackPct(pcts, stack));
-      var weights = pcts.map(function (p) { return stack ? p : 0; });
-      if (!stack) { var mx = Math.max.apply(null, pcts), w = pcts.indexOf(mx); weights[w] = 1; }
-      split(total, weights).forEach(function (a, k) { orderRecs.push({ id: list[k].id, name: list[k].name, pct: pcts[k], line: line, amtC: a, kind: 'preset' }); });
-    }
-    group(presets.filter(function (p) { return p.scope === 'all' || !lines[p.scope]; }), remTotal, 'all');
-    lines.forEach(function (l, i) { group(presets.filter(function (p) { return p.scope !== 'all' && String(p.scope) === String(i) && lines[i]; }), remC[i], i); });
-    if (manual && Number(manual.value) > 0) {
-      var mc = manual.kind === 'pct' ? pctC(remTotal, Math.min(Number(manual.value), 100)) : toC(manual.value);
-      orderRecs.push({ id: 'manual', name: 'Discount', pct: manual.kind === 'pct' ? Number(manual.value) : 0, line: 'all', amtC: mc, kind: 'manual' });
-    }
-    var want = 0; orderRecs.forEach(function (r) { want += r.amtC; });
-    var cap = Math.min(want, remTotal);
-    if (cap < want) { var fixed = split(cap, orderRecs.map(function (r) { return r.amtC; })); orderRecs.forEach(function (r, k) { r.amtC = fixed[k]; }); }
-    recs = recs.concat(orderRecs.filter(function (r) { return r.amtC > 0; }));
-    return { grossC: grossC, lineC: lineC, totalC: ldTotal + cap, recs: recs };
+    return { grossC: grossC, lineC: lineC, totalC: totalC, recs: recs };
   }
   var api = { orderDiscount: orderDiscount, toC: toC, fromC: fromC, fmt: fmt, mulDiv: mulDiv, pctC: pctC, split: split, vatSplit: vatSplit,
-              exemptDiscount: exemptDiscount, stackPct: stackPct, lineDiscount: lineDiscount };
+              exemptDiscount: exemptDiscount, lineDiscount: lineDiscount };
   root.MBMoney = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

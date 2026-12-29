@@ -34,6 +34,7 @@
     function pick(k, d) { return typeof r[k] === 'string' ? r[k] : d; }
     return {
       address: pick('address', CAFE.address), tin: pick('tin', CAFE.tin),
+      regName: pick('regName', ''), min: pick('min', ''),
       phone: pick('phone', CAFE.phone), email: pick('email', CAFE.email),
       thanks: pick('thanks', CAFE.lines.join('\n')),
       // optional legal lines: printed only when filled in (nothing is made up, see slipHead)
@@ -173,7 +174,6 @@
   // the vault (vault.js) keeps a second copy of every order in IndexedDB. It is optional: without it nothing changes.
   // It gets deleted orders too (they carry their del mark), so a delete never looks like a missing order.
   function vaultSync(failed) { try { if (window.MBVault) window.MBVault.sync(allSalesList(), failed); } catch (e) {} }
-  function vaultGone(id) { try { if (window.MBVault) window.MBVault.markGone(id); } catch (e) {} }
   function markSchema() { try { var m = JSON.parse(localStorage.getItem(SCHEMA_KEY)); if (m && +m.v >= SCHEMA) return; } catch (e) {} try { localStorage.setItem(SCHEMA_KEY, JSON.stringify({ v: SCHEMA, at: Date.now() })); } catch (e) {} }
   // a phone that sees data newer than it understands must not write: it would drop fields it does not know
   /* ---- IndexedDB mode (Phase 4): find what changed since the last save and hand only that to orderdb.js ---- */
@@ -404,6 +404,10 @@
     if (tagNo(pay.tb)) sale.tb = tagNo(pay.tb);                              // table number
     if (pay.own) sale.own = 1;                                               // bought by the owner
     if (pay.ids && pay.ids.length) sale.ids = pay.ids;                        // PWD / Senior: [{ type, name, id }]
+    var b = pay.buyer || {}, bn = String(b.name || '').trim().slice(0, 80), bt = String(b.tin || '').trim().slice(0, 20), ba = String(b.address || '').trim().slice(0, 160);
+    if (bn || bt || ba) sale.buyer = { name: bn, tin: bt, address: ba };
+    if (pay.vatReg) sale.vr = 1;
+    if (!TEST && window.MBFiscal && window.MBFiscal.ready(cafe())) sale.iv = 1;      // issued as an invoice: it can be voided, never deleted
     if (pay.vat) sale.vat = pay.vat;     // which shift (not just which number), to spot two shifts that used the same number
     return sale;
   }
@@ -424,7 +428,7 @@
   function serTop(prefix) {
     var dev = load(DEV_KEY, {}), top = Number((dev.rs || {})[prefix]) || 0, re = new RegExp('^' + prefix + '(\\d{6,})$');
     allSalesList().concat(badSales).forEach(function (s) { var m = s && typeof s.rno === 'string' ? re.exec(s.rno) : null; if (m && +m[1] > top) top = +m[1]; });
-    return top;
+    return Math.max(top, window.MBFiscal ? window.MBFiscal.top(prefix) : 0);
   }
   function pad6(n) { var t = String(n); while (t.length < 6) t = '0' + t; return t; }
   function serPeek(prefix) { return prefix + pad6(serTop(prefix) + 1); }
@@ -466,7 +470,7 @@
     if (isNewNo(rno)) return 0;          // the date form is unique by design (shift + queue)
     var same = sales.sales.filter(function (s) { return s.rno === rno; }).sort(function (a, b) { return a.t - b.t; });
     if (isSeriesNo(rno)) {               // two phones with the same POS name used the same number: the later orders get the next numbers
-      if (same.length < 2) return 0;
+      if (same.length < 2 || same.some(function (x) { return x.iv; })) return 0;      // an issued number never changes
       var pfx = /^((?:P\d+|T)-)/.exec(rno)[1];
       same.slice(1).forEach(function (s) { s.rno = serPeek(pfx); serCommit(s.rno); touch(s); });
       saveSales(); return same.length - 1;
@@ -516,9 +520,11 @@
   function addSale(s) {
     if (!s || typeof s.id !== 'string') return false;
     if (allSalesList().some(function (x) { return x.id === s.id; })) return true;
+    var F = window.MBFiscal;
+    if (F && !F.record(s)) return false;
     sales.sales.push(s);
     if (saveSales()) { seqCommit(s.rno); qCommit(s); return true; }
-    sales.sales = sales.sales.filter(function (x) { return x.id !== s.id; }); return false;
+    sales.sales = sales.sales.filter(function (x) { return x.id !== s.id; }); if (F) F.unrecord(s.rno, s.id); return false;
   }
   /* Mark an order Corrected. No money is returned: the order stays on file, is marked Corrected and is left out of the sales totals,
      the cash drawer and the e-wallet totals. The right order (the right payment method, or the changed items) is recorded as a new order.
@@ -526,7 +532,7 @@
      Default false: a made drink already used its cup.
      The POS only offers this for orders of the open shift. An order of an earlier shift that was corrected in the old way is booked in
      the shift that was open then (s.corShift). */
-  function markCorrected(id, returnStock, replaced, refund) {
+  function markCorrected(id, returnStock, replaced, refund, why) {
     mergeSales();
     var s = sales.sales.filter(function (x) { return x.id === id; })[0], cur = shifts.cur;
     if (!s || s.cor) return false;
@@ -535,7 +541,7 @@
     s.cor = 1; s.corT = Date.now(); if (refund) s.rfd = 1; touch(s);
     if (cur && s.shift !== cur.no) s.corShift = cur.no;
     if (returnStock === true) s.ret = 1;
-    if (saveSales()) { if (s.ret) invSync([phDate(s.t)]); if (!replaced) kitchenVoid(id, 'corrected'); return true; }
+    if (saveSales()) { if (window.MBFiscal) window.MBFiscal.mark(s.rno, refund ? 'r' : 'v', why || (replaced ? 'Replaced by a corrected order' : ''), cur ? cur.openedBy : ''); if (s.ret) invSync([phDate(s.t)]); if (!replaced) kitchenVoid(id, 'corrected'); return true; }
     s.cor = 0; delete s.corT; delete s.corShift; delete s.ret; delete s.rfd; s.v = pv; s.u = pu; s.sv = psv; return false;
   }
   /* Refund: the money goes back the way it was paid. Always needs the Manager PIN. Resolves true when done. */
@@ -549,7 +555,7 @@
     if (!r.ok) return false;
     var g = await window.MBGuard.ask({ title: 'Refund ' + (s.rno || 'order ' + s.n), detail: D.peso(s.net) + ' will be refunded.', manager: true });
     if (!g.ok) return false;
-    if (!markCorrected(id, r.stock, false, true)) { alert('Could not save the refund.'); return false; }
+    if (!markCorrected(id, r.stock, false, true, r.reason)) { alert('Could not save the refund.'); return false; }
     window.MBGuard.log('Refund', (s.rno || 'Order ' + s.n) + ' · ' + D.peso(s.net), [r.reason, g.reason].filter(Boolean).join(' · '), { before: { status: 'active', net: s.net }, after: { status: 'refunded' } });
     return true;
   }
@@ -565,6 +571,7 @@
   function sortSales() { sales.sales.sort(function (a, b) { return ((a.t || 0) - (b.t || 0)) || ((a.n || 0) - (b.n || 0)); }); }
   // delete an order. Only an order of the shift that is still open (a closed shift's report is already fixed). info: { by, why, mgr }
   function deleteSale(id, info) {
+    if (sales.sales.some(function (x) { return x.id === id && x.iv; })) return false;      // an issued invoice is voided, not deleted
     var s = byId(sales.sales, id), cur = shifts.cur;
     if (!s || !cur || s.shift !== cur.no || blocked()) return false;
     var pv = s.v, pu = s.u, psv = s.sv;
@@ -886,11 +893,10 @@
   var CORRECT_WHY = ['Wrong payment method', 'Order changed', 'Other'];
   function correctPrompt(o) {
     o = o || {};
-    return modal({ title: o.title || 'Correct order', detail: o.detail, reasons: CORRECT_WHY, check: o.noStock ? '' : 'Return cups/lids to stock?', ok: o.ok || 'Mark corrected', danger: true });
+    return modal({ title: o.title || 'Correct order', detail: o.detail, reasons: CORRECT_WHY, check: o.noStock ? '' : 'Return cups/lids to stock?', ok: o.ok || 'Void', danger: true });
   }
 
   /* ---------- receipts (p is the printer's line builder) ---------- */
-  function sortedKeys(o) { return Object.keys(o).sort(); }
   // the bills and coins of the sales money: all the cash in the drawer less the starting cash left there
   function salesCounts(r) {
     if (!r.endCounts || !r.leftCounts) return null;
@@ -919,7 +925,8 @@
     p.rule(); p.center('Cash drawer'); p.rule();
     p.row('Starting cash', num(r.startCash));
     p.row('Cash payments', num(r.cashPayments));
-    p.row('Corrected, not counted', '-' + num(r2(r.cashCorrected - (r.cashRefunded || 0))));
+    var voided = r2(r.cashCorrected - (r.cashRefunded || 0));
+    p.row('Voided, not counted', (voided > 0 ? '-' : '') + num(Math.abs(voided)));
     if (r.cashRefunded) p.row('Cash refunds', '-' + num(r.cashRefunded));
     p.row('Paid out (expenses)', num(r.paidOut));
     p.row('Expected cash amount', num(r.expected));
@@ -931,7 +938,7 @@
     p.rule(); p.center('Sales summary'); p.rule();
     p.row('Orders', String(r.orders));
     p.row('Gross sales', num(r.gross), { b: true });
-    p.row('Corrected orders', num(r2(r.corrected - (r.refunded || 0))));
+    p.row('Voided orders', num(r2(r.corrected - (r.refunded || 0))));
     if (r.refunded) p.row('Refunded orders', num(r.refunded));
     p.row('Discounts', num(r.discounts));
     p.row('Net sales', num(r.net), { b: true });
@@ -957,15 +964,27 @@
     p.footer();
   }
   // top part shared by order and sale receipts: logo, shop, address, TIN, employee, POS, order type
+  function blankLine(p, label) { if (p.blank) p.blank(label); else p.text(label + '__________'); }
   function slipHead(p, o) {
     var r = (window.MBPrinter && window.MBPrinter.state.receipt) || {};
     p.logo();
     p.center(r.shop || STORE, { b: true });
-    var c = cafe();
+    var c = cafe(), F = window.MBFiscal, sale = o.sale;
+    if (c.regName) p.center(c.regName);
     if (lines(c.address).length) { lines(c.address).forEach(function (l) { p.center(l); }); p.feed(1); }
-    if (String(c.tin).trim()) { p.center('TIN #' + String(c.tin).trim()); p.feed(1); }
-    [['permit', 'Permit no. '], ['accred', 'Accreditation no. '], ['serial', 'Machine / serial no. '], ['issued', 'Date issued: ']].forEach(function (f) { var v = String(c[f[0]] || '').trim(); if (v) p.center(f[1] + v); });
-    lines(c.extra).forEach(function (l) { p.center(l); });
+    if (!o.copy && String(c.tin).trim()) { p.center((sale ? (sale.vr ? 'VAT REG TIN ' : 'NON-VAT REG TIN ') : 'TIN ') + String(c.tin).trim()); p.feed(1); }
+    [['permit', 'Permit no. '], ['accred', 'Accreditation no. '], ['min', 'MIN '], ['serial', 'Machine / serial no. '], ['issued', 'Date issued: ']].forEach(function (f) { var v = String(c[f[0]] || '').trim(); if (v && !o.copy) p.center(f[1] + v); });
+    if (!o.copy) lines(c.extra).forEach(function (l) { p.center(l); });
+    if (o.copy) p.center('ORDER SLIP - NOT AN INVOICE', { b: true });
+    else if (sale) {
+      var ok = !sale.test && sale.iv && F;
+      p.center(ok ? 'INVOICE' : 'NOT A VALID INVOICE', { b: true });
+      if (ok && sale.vr && sale.vat && sale.vat.exempt && !sale.vat.sales) p.center('VAT-EXEMPT SALE', { b: true });
+      p.text('Invoice no: ' + (sale.rno || ''));
+      p.text('Date: ' + fmtDT(sale.t));
+      var by = sale.buyer || {};
+      [['Sold to: ', by.name], ['Buyer TIN: ', by.tin], ['Address: ', by.address]].forEach(function (f) { if (f[1]) p.text(f[0] + f[1]); else blankLine(p, f[0]); });
+    }
     if (o.emp) p.text('Employee: ' + o.emp);
     p.text('POS: ' + (o.pos || posName()));
     p.rule('.');
@@ -985,12 +1004,22 @@
       });
     } else slipRows(p, all);
   }
+  // VAT taken off a Senior / PWD line: the line's total reduction less the discount itself
+  function vatOff(s) {
+    var recs = (s.discs || []).filter(function (d) { return d.kind !== 'vatx'; }), used = [];
+    return (s.lines || []).map(function (l) {
+      if (!l.disc || !s.vr) return 0;
+      for (var i = 0; i < recs.length; i++) if (!used[i] && recs[i].item === l.name) { used[i] = 1; return Math.max(0, r2(l.disc - recs[i].amt)); }
+      return 0;
+    });
+  }
   function slipRows(p, lines) {
     lines.forEach(function (l) {
       var unit = Number(l.price) || 0; (l.addons || []).forEach(function (a) { unit += Number(a.p) || 0; });
       p.row(l.name, num(unit * l.qty));
       p.text(l.qty + ' x \u20b1' + num(unit), { indent: '' });
-      if (l.disc) p.row('  ' + (l.dn || 'Discount') + (l.dk === 'pct' && l.dn && !/%/.test(l.dn) ? ' ' + l.dv + '%' : ''), '-' + num(l.disc));
+      if (l.vo) p.row('  Less VAT', '-' + num(l.vo));
+      if (l.disc) p.row('  ' + (l.dn || 'Discount') + (l.dk === 'pct' && l.dn && !/%/.test(l.dn) ? ' ' + l.dv + '%' : ''), '-' + num(r2(l.disc - (l.vo || 0))));
       var extra = []; if (l.opt) extra.push(l.opt); (l.sel || []).forEach(function (x) { if (x.v) extra.push(x.v); }); (l.addons || []).forEach(function (a) { extra.push('+ ' + a.n); });
       extra.forEach(function (x) { p.text('  ' + x, { indent: '    ' }); });
       if (l.note) p.text('  Note: ' + l.note, { indent: '    ' });
@@ -1008,25 +1037,29 @@
   }
   function saleReceipt(p, s, opts) {
     if (opts && opts.label) p.center(opts.label, { b: true, big: true });       // e.g. BAR COPY, on the bar copy only
-    slipHead(p, { type: s.type, emp: s.emp, pos: s.pos, q: s.q, cust: s.cust, bp: s.bp, tb: s.tb });
-    slipLines(p, s.lines);
+    slipHead(p, { copy: !!(opts && opts.label), sale: s, type: s.type, emp: s.emp, pos: s.pos, q: s.q, cust: s.cust, bp: s.bp, tb: s.tb });
+    var off = vatOff(s), offT = r2(off.reduce(function (t, x) { return t + x; }, 0));
+    slipLines(p, s.lines.map(function (l, i) { return off[i] ? Object.assign({}, l, { vo: off[i] }) : l; }));
     p.rule('.');
-    if (s.disc) { p.row('Subtotal', num(s.gross)); p.row('Discount', '-' + num(s.disc)); }
+    if (s.disc) { p.row('Subtotal', num(s.gross)); if (offT) p.row('Less VAT', '-' + num(offT)); p.row('Less discount', '-' + num(r2(s.disc - offT))); }
     p.row('Total', num(s.net), { b: true });
-    (s.discs || []).forEach(function (d) { p.text('  ' + d.name + (d.pct ? ' ' + d.pct + '%' : '') + (d.item ? ' (' + d.item + ')' : ''), { indent: '    ' }); });
-    (s.ids || []).forEach(function (x) {
+    if (!(opts && opts.label)) (s.discs || []).forEach(function (d) { if (d.kind !== 'vatx') p.text('  ' + d.name + (d.pct ? ' ' + d.pct + '%' : '') + (d.item ? ' (' + d.item + ')' : ''), { indent: '    ' }); });
+    (opts && opts.label ? [] : s.ids || []).forEach(function (x) {
       p.text('  ' + (x.type === 'senior' ? 'Senior' : 'PWD') + ': ' + x.name, { indent: '    ' });
       p.text('  ID no: ' + x.id, { indent: '    ' });
+      blankLine(p, '  Signature: ');
     });
-    if (s.vat) {
+    if (s.vat && !(opts && opts.label)) {
       p.row('VATable sales', num(s.vat.sales));
       p.row('VAT ' + s.vat.pct + '%', num(s.vat.amt));
-      if (s.vat.exempt) p.row('VAT-exempt sales', num(s.vat.exempt));
+      p.row('VAT-exempt sales', num(s.vat.exempt || 0));
+      p.row('Zero-rated sales', num(0));
     }
     if (s.pays && s.pays.length) s.pays.forEach(function (x) { p.row(x.name, num(x.amt)); if (x.ref) p.text('  Ref: ' + x.ref, { indent: '    ' }); });
     else if (s.pay === 'ewallet') p.row('E-wallet', num(s.tend));
     if (cashOf(s) > 0 || (!s.pays && s.pay === 'cash')) { p.row('Cash', num(s.tend)); p.row('Change', num(s.change)); }
-    if (s.cor) p.center(s.rfd ? 'REFUNDED' : 'CORRECTED - NOT COUNTED', { b: true });
+    if (s.cor) p.center(s.rfd ? 'REFUNDED' : 'VOID - NOT COUNTED', { b: true });
+    if (!s.vr && !(opts && opts.label)) p.center('THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX');
     slipFoot(p, fmtDT(s.t), s.rno || '#' + (sales.sales.indexOf(s) + 1));
   }
   // kitchen copy of a sale: exactly the bar copy (the full receipt), only the label is different. Printed by hand.

@@ -20,7 +20,7 @@
       units: [],
       policies: { privacy: '', terms: '', refund: '', v: 1 },     // your own policy texts (empty = the draft in policies.js) and a number that goes up each time they are edited
       stock: { waste: [], adj: [], min: {} },     // reason codes for waste and adjustments (empty = the built in list) and the low stock limit of each stock item (see stock.js)
-      discRules: { stack: false, limitPct: 0 }   // stack: several discounts may be added up. limitPct: a manual discount above this percent needs the PIN (0 = always)
+      discRules: { limitPct: 0 }   // limitPct: a manual discount above this percent needs the PIN (0 = always)
     };
   }
   function load() {
@@ -46,7 +46,6 @@
           if (v.stock.min && typeof v.stock.min === 'object' && !Array.isArray(v.stock.min)) Object.keys(v.stock.min).forEach(function (k) { var n = Number(v.stock.min[k]); if (isFinite(n) && n > 0) d.stock.min[k] = n; });
         }
         if (v.discRules && typeof v.discRules === 'object') {
-          if (typeof v.discRules.stack === 'boolean') d.discRules.stack = v.discRules.stack;
           var lp = Number(v.discRules.limitPct); if (isFinite(lp) && lp >= 0 && lp <= 100) d.discRules.limitPct = lp;
         }
       }

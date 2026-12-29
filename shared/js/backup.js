@@ -5,7 +5,7 @@
    Not part of a backup: the PIN (hashes in a file could be guessed offline), cloud sync memory (a stale copy confuses sync), and this file's own notes. */
 (function () {
   var PREFIX = 'marinabays_', META = 'marinabays_backup_v1', UNDO = 'marinabays_restore_undo_v1';
-  var SKIP = { 'marinabays_security_v1': 1, 'marinabays_sync_v1': 1, 'marinabays_sync_v2': 1, 'marinabays_cloud_on': 1, 'marinabays_gone_v1': 1,
+  var SKIP = { 'marinabays_fiscal_v1': 1, 'marinabays_security_v1': 1, 'marinabays_sync_v1': 1, 'marinabays_sync_v2': 1, 'marinabays_cloud_on': 1, 'marinabays_gone_v1': 1,
                'marinabays_config_v1_backup': 1 };
   SKIP[META] = 1; SKIP[UNDO] = 1; SKIP['marinabays_cloud_writes'] = 1; SKIP['marinabays_cloud_reads'] = 1; SKIP['marinabays_cloud_pause'] = 1; SKIP['marinabays_testmode_v1'] = 1; SKIP['marinabays_stockdev_v1'] = 1; SKIP['marinabays_clock_v1'] = 1; SKIP['marinabays_orderstore_v1'] = 1; SKIP['marinabays_wal_v1'] = 1; SKIP['marinabays_printq_v1'] = 1; SKIP['marinabays_errlog_v1'] = 1;
   var PLAIN = { 'marinabays_lastpay_v1': 1, 'marinabays_posname_v1': 1, 'marinabays_lastuser_v1': 1, 'marinabays_cust_v1': 1, 'marinabays_ordertype_v1': 1 };   // saved as plain text, not json
@@ -41,7 +41,7 @@
   function meta() { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch (e) { return {}; } }
 
   /* ---------- save ---------- */
-  function build() { return { app: 'marinabays', version: 2, savedAt: new Date().toISOString(), keys: snapshot(true) }; }
+  function build() { return { app: 'marinabays', version: 2, savedAt: new Date().toISOString(), keys: snapshot(true), fiscal: window.MBFiscal ? window.MBFiscal.load() : null }; }
   function stamp() { var d = new Date(); return d.toISOString().slice(0, 10); }
   function save(name) {
     var text = JSON.stringify(build());
@@ -124,7 +124,7 @@
     });
     if (bad) return { ok: false, error: bad };
     var sales = 0; try { sales = JSON.parse(map['marinabays_sales_v1']).sales.length; } catch (e) {}
-    return { ok: true, map: map, legacy: legacy, savedAt: b.savedAt || '', keys: keys.length, sales: sales };
+    return { ok: true, map: map, fiscal: b.fiscal || null, legacy: legacy, savedAt: b.savedAt || '', keys: keys.length, sales: sales };
   }
 
   /* ---------- restore (all or nothing) ---------- */
@@ -215,6 +215,7 @@
     var r = apply(merged.map, !c.legacy);
     if (!r.ok) { try { localStorage.removeItem(UNDO); } catch (e) {} return r; }
     try { localStorage.removeItem('marinabays_gone_v1'); } catch (e) {}
+    if (c.fiscal && window.MBFiscal) window.MBFiscal.merge(c.fiscal);      // only ever adds; the undo of a restore leaves the ledger alone
     return { ok: true, undo: undo, plan: merged.plan };
   }
   // the safety copy is as big as the data, so it is not kept for ever
