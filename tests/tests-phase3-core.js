@@ -141,7 +141,7 @@ function receiptLines(S, sale) { var out = []; var p = new Proxy({}, { get: func
 test('legal receipt lines print only when you fill them in, and nothing is made up', function () {
   var S = boot({}, { printer: printerWith({ shop: "MARINA BAY'S CAFE", tin: '123-456-789-000' }) }); S.start(0, 'Ana');
   var sale = S.makeSale([{ name: 'Latte', price: 100, qty: 1, addons: [] }], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 100 }], type: 'dine' });
-  var plain = receiptLines(S, sale); eq(/Permit|Accreditation|serial|Date issued/i.test(plain), false, 'nothing extra when empty'); eq(/TIN #123-456-789-000/.test(plain), true);
+  var plain = receiptLines(S, sale); eq(/Permit|Accreditation|serial|Date issued/i.test(plain), false, 'nothing extra when empty'); eq(/NON-VAT REG TIN 123-456-789-000/.test(plain), true);
   S = boot({}, { printer: printerWith({ shop: 'X', tin: '1', permit: 'FP-2026-001', accred: 'ACC-77', serial: 'SN-9', issued: '2026-01-05', extra: 'PTU No. 5\nValid until 2031' }) }); S.start(0, 'Ana');
   var sale2 = S.makeSale([{ name: 'Latte', price: 100, qty: 1, addons: [] }], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 100 }], type: 'dine' }), t = receiptLines(S, sale2);
   eq([/Permit no\. FP-2026-001/.test(t), /Accreditation no\. ACC-77/.test(t), /Machine \/ serial no\. SN-9/.test(t), /Date issued: 2026-01-05/.test(t), /PTU No\. 5/.test(t), /Valid until 2031/.test(t)], [true, true, true, true, true, true]);

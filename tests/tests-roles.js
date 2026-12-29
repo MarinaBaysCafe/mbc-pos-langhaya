@@ -58,7 +58,7 @@ ok(browser(store({ [KEY]: '{not json' }), store()).R.limited() === false, 'a dam
 
 /* ---- every page is wired the same way ---- */
 var pages = fs.readdirSync(path.join(ROOT, 'apps')).filter(function (d) { return fs.existsSync(path.join(ROOT, 'apps', d, 'index.html')); });
-var MGR = ['analytics', 'calendar', 'checks', 'data', 'menu', 'recipes', 'settings', 'security', 'qr-print', 'reports'];
+var MGR = ['analytics', 'calendar', 'checks', 'data', 'menu', 'recipes', 'settings', 'security', 'qr-print', 'reports', 'fiscal'];
 pages.forEach(function (p) {
   var h = read('apps/' + p + '/index.html'), hasSec = /shared\/js\/security\.js/.test(h);
   if (!hasSec) return;   // the public menu has no lock and no roles
@@ -71,7 +71,7 @@ ok(/roles\.js/.test(read('sw.js')), 'the service worker keeps roles.js for offli
 
 /* ---- screens a cashier must not get ---- */
 var shift = read('apps/shift/index.html'), home = read('apps/home/index.html'), pos = read('apps/pos/index.html');
-ok(/data-v="hist" data-mgr/.test(shift), 'Shift: the History tab is hidden from cashiers');
+ok(/if \(LIM\) \{ \$\('detailTitle'\)[^\n]*cashierHtml\(r\)/.test(shift), 'Shift: cashiers get History with their shift result only, not the full report');
 ok(/LIM \? '' : reportHtml\(r\)|LIM \? '<div class="mini">[^]*?: reportHtml\(r\)/.test(shift), 'Shift: an open shift shows no report to cashiers');
 ok(/LIM \? 'Count the drawer'/.test(shift) && /LIM \? '' : '<div class="rrow strong"><span id="enDiffLabel">/.test(shift), 'Shift: ending a shift shows no expected cash and no difference to cashiers');
 ok(/if \(LIM\) \{ paintShift\(\); return; \}/.test(shift), 'Shift: after closing, a cashier gets no report and no backup question');

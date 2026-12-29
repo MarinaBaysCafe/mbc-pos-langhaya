@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. */
-var CACHE = 'mbc-v81';
+var CACHE = 'mbc-v88';
 /* Old page addresses (before the move into folders) and where they are now. Installed apps and bookmarks keep working. */
 var LEGACY = {
   "pos.html": "apps/pos/",
@@ -34,6 +34,8 @@ var FILES = [
   './apps/stock/',
   './apps/reports/',
   './apps/policies/',
+  './apps/fiscal/',
+  './shared/js/fiscal.js',
   './shared/js/money.js',
   './shared/js/cashcount.js',
   './shared/js/errlog.js',

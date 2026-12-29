@@ -16,6 +16,7 @@ var EXPECT = {
   checks: ['counter', 'expenses', 'sales', 'shifts'],
   data: [],
   expenses: ['counter', 'expenses'],
+  fiscal: ['sales', 'shifts'],
   home: ['counter', 'expenses', 'sales', 'shifts', 'stockmv'],
   inventory: ['dailyinv'],
   kitchen: ['kitchen'],

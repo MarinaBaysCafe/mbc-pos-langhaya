@@ -20,9 +20,8 @@ function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_config_
   // switches
   var sw = d.getElementById('auto'); sw.checked = false; K.change(w, sw); sw.dispatchEvent(new w.Event('input', { bubbles: true }));
   var vr = d.getElementById('vatReg'); vr.checked = true; vr.dispatchEvent(new w.Event('input', { bubbles: true }));
-  var st = d.getElementById('dStack'); st.checked = true; st.dispatchEvent(new w.Event('input', { bubbles: true }));
   K.type(w, d.getElementById('dLimit'), '25'); g = saved(w);
-  ok(g.autoPrint === false && g.vatRegistered === true && g.discRules.stack === true && g.discRules.limitPct === 25, 'switches and the manual-discount limit saved');
+  ok(g.autoPrint === false && g.vatRegistered === true && g.discRules.limitPct === 25, 'switches and the manual-discount limit saved');
   // remove
   var before = saved(w).discounts.length; K.click(w, d.querySelector('[data-rm=d1]')); ok(saved(w).discounts.length === before - 1, 'remove a discount');
   // beeper and table numbers
@@ -41,7 +40,7 @@ function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_config_
   // reload shows everything
   var snap = w.localStorage.getItem('marinabays_config_v1'); w.close();
   dom = await K.open('apps/settings/', { seed: { 'marinabays_config_v1': snap } }); w = dom.window; d = w.document; g = saved(w);
-  ok(d.getElementById('auto').checked === false && d.getElementById('vatReg').checked && d.getElementById('dStack').checked && d.getElementById('dLimit').value === '25', 'after reload the switches show what was saved');
+  ok(d.getElementById('auto').checked === false && d.getElementById('vatReg').checked && d.getElementById('dLimit').value === '25', 'after reload the switches show what was saved');
   ok(/GCash/.test(d.getElementById('methods').innerHTML) && /tray/.test(d.getElementById('units').innerHTML) && /Staff/.test(d.getElementById('discs').innerHTML), 'after reload method, unit and discount are listed');
   // reset and undo
   K.click(w, d.getElementById('reset')); g = saved(w);

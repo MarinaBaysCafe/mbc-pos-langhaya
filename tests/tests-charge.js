@@ -100,49 +100,30 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   click(w, q(d, 'button[data-split="1"]')); type(w, d.getElementById('pm-ewallet'), '300'); click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   ok(w.MBShift.sales().length === 0, 'split: non-cash over the total is refused');
 
-  // 4. PWD / Senior
-  dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
-  var pwd = q(d, 'input[data-dp="pwd"]'); pwd.checked = true; change(w, pwd); await sleep(10);
-  ok(d.getElementById('payGo').disabled && !d.getElementById('idErr').hidden, 'PWD without name/ID: Charge disabled and inline error shown');
-  click(w, d.getElementById('payGo')); await sleep(30); await readBack(w, d);
-  ok(w.MBShift.sales().length === 0, 'PWD without name/ID: clicking does not save a sale');
-  type(w, q(d, 'input[data-idn="pwd"]'), 'Juan'); ok(d.getElementById('payGo').disabled, 'PWD with name only: still disabled');
-  type(w, q(d, 'input[data-idi="pwd"]'), 'ID-9'); ok(!d.getElementById('payGo').disabled && d.getElementById('idErr').hidden, 'PWD with name and ID: Charge enabled, error gone');
-  ok(/49/.test(d.getElementById('payDiscAmt').textContent), 'PWD 20% of 245 = 49 shown');
-  type(w, d.getElementById('pm-cash'), '200'); click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
-  s = lastSale(w); ok(s && s.disc === 49 && s.net === 196 && s.ids && s.ids[0].name === 'Juan' && s.ids[0].id === 'ID-9', 'PWD sale saved: disc 49, net 196, name and ID kept');
-  // the typed name must survive a re-render (e.g. toggling Senior)
-  dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
-  pwd = q(d, 'input[data-dp="pwd"]'); pwd.checked = true; change(w, pwd); type(w, q(d, 'input[data-idn="pwd"]'), 'Maria');
-  var oth = q(d, 'input[data-od]'); oth.checked = true; change(w, oth); await sleep(10);
-  ok(q(d, 'input[data-idn="pwd"]').value === 'Maria', 'typed PWD name survives a re-render');
-  // VAT registered
-  dom = await pos(Object.assign({}, base, { 'marinabays_config_v1': Object.assign(require('./fixtures').config(), { vatRegistered: true, vatPct: 12, tags: { ask: false } }) })); c = await openCharge(dom); w = c.w; d = c.d;
-  pwd = q(d, 'input[data-dp="pwd"]'); pwd.checked = true; change(w, pwd); type(w, q(d, 'input[data-idn="pwd"]'), 'J'); type(w, q(d, 'input[data-idi="pwd"]'), '1');
+  // 4. PWD / Senior: set on one item, name and ID asked at Charge
+  var ck = Object.keys(base).filter(function (k) { return /cart/.test(k); })[0];
+  var cart = typeof base[ck] === 'string' ? JSON.parse(base[ck]) : JSON.parse(JSON.stringify(base[ck]));
+  cart[0].ld = { kind: 'pct', value: 20, id: 'pwd', name: 'PWD' };
+  var unit = cart[0].price + (cart[0].addons || []).reduce(function (t, a) { return t + a.p; }, 0), off = Math.round(unit * 20) / 100;
+  var pbase = Object.assign({}, base); pbase[ck] = cart;
+  dom = await pos(pbase); c = await openCharge(dom); w = c.w; d = c.d;
+  ok(!q(d, 'input[data-od]') && !q(d, 'input[data-dp]'), 'no whole-order discounts on the Charge sheet');
+  ok(d.getElementById('payGo').disabled, 'PWD without name/ID: Charge disabled');
+  type(w, q(d, 'input[data-idn="pwd"]'), 'Juan'); type(w, q(d, 'input[data-idi="pwd"]'), 'ID-9');
+  ok(!d.getElementById('payGo').disabled, 'PWD with name and ID: Charge enabled');
   click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
-  s = lastSale(w); ok(s && s.vat && s.vat.exempt > 0 && s.net < 245 - 40, 'VAT-registered PWD: VAT removed first, vat block saved (net ' + (s && s.net) + ')');
+  s = lastSale(w); ok(s && s.disc === off && s.net === 245 - off && s.ids[0].id === 'ID-9', 'PWD: 20% of one piece only');
+  cart[0].ld.id = 'd123'; cart[0].ld.name = 'Senior Citizen';
+  dom = await pos(pbase); c = await openCharge(dom); w = c.w; d = c.d;
+  ok(q(d, 'input[data-idn="d123"]') && d.getElementById('payGo').disabled, 'a Senior discount added in Settings also asks for the ID');
+  cart[0].ld.id = 'pwd'; cart[0].ld.name = 'PWD';
+  pbase.marinabays_config_v1 = Object.assign(require('./fixtures').config(), { vatRegistered: true, vatPct: 12, tags: { ask: false } });
+  dom = await pos(pbase); c = await openCharge(dom); w = c.w; d = c.d;
+  type(w, q(d, 'input[data-idn="pwd"]'), 'J'); type(w, q(d, 'input[data-idi="pwd"]'), '1');
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
+  s = lastSale(w); ok(s && s.vat && s.vat.exempt > 0 && s.net < 245 - off, 'VAT-registered PWD: VAT removed from that piece');
 
-  // 5. other discount with PIN
-  dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
-  w.MBSecurity.enabled = function () { return true; }; w.MBSecurity.verify = function (p) { return Promise.resolve(p === '1234'); };
-  oth = q(d, 'input[data-od]'); oth.checked = true; change(w, oth); await sleep(10);
-  type(w, d.getElementById('payDisc'), '45'); ok(/45/.test(d.getElementById('payDiscAmt').textContent), 'other discount: 45 shown');
-  click(w, d.getElementById('payGo')); await sleep(40); await readBack(w, d);
-  ok(d.getElementById('mbgPin') && w.MBShift.sales().length === 0, 'other discount: PIN prompt opens, nothing saved yet');
-  type(w, d.getElementById('mbgPin'), '0000'); click(w, d.getElementById('mbgOk')); await sleep(40);
-  ok(/Wrong PIN/.test(d.getElementById('mbgErr').textContent) && w.MBShift.sales().length === 0, 'other discount: wrong PIN refused');
-  type(w, d.getElementById('mbgWhy'), 'regular'); type(w, d.getElementById('mbgPin'), '1234'); click(w, d.getElementById('mbgOk')); await sleep(80);
-  s = lastSale(w); ok(s && s.disc === 45 && s.net === 200, 'other discount: right PIN saves the sale (disc 45)');
-  ok(w.MBGuard.list(5).some(function (x) { return x.a === 'Manual discount' && x.why === 'regular'; }), 'other discount: logged with reason');
-  // PIN cancelled
-  dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
-  w.MBSecurity.enabled = function () { return true; };
-  oth = q(d, 'input[data-od]'); oth.checked = true; change(w, oth); type(w, d.getElementById('payDisc'), '10'); click(w, d.getElementById('payGo')); await sleep(40); await readBack(w, d);
-  click(w, d.getElementById('mbgNo')); await sleep(40);
-  ok(w.MBShift.sales().length === 0 && d.getElementById('payGo'), 'other discount: cancelling the PIN keeps the sheet open, saves nothing');
-  click(w, d.getElementById('payGo')); await sleep(40); await readBack(w, d); ok(!!d.getElementById('mbgPin'), 'other discount: Charge works again after a cancelled PIN (not stuck)');
-
-  // 6. fixing an order: old sale marked corrected WITH cups/lids returned, so after the shift only the new sale counts
+  // 6. fixing an order: old sale voided WITH cups/lids returned, so after the shift only the new sale counts
   function barOut(w, name) { var db = JSON.parse(w.localStorage.getItem('marinabays_dailyinv_v1') || 'null'), day = db && db.days[w.MBDailyInv.today()], r = day && day.bar.rows[name]; return r ? r.u : null; }
   dom = await pos({ 'marinabays_config_v1': { tags: { ask: false } } }); w = dom.window; d = w.document;
   w.MBShift.start(100, 'Ana');
@@ -173,7 +154,6 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   ok(d.getElementById('payGo').textContent === 'Charge ₱245 · Cash', 'Charge button says amount and method: ' + d.getElementById('payGo').textContent);
   ew = [].slice.call(d.querySelectorAll('.chip')).filter(function (x) { return x.getAttribute('data-meth') !== 'cash'; })[0]; click(w, ew);
   ok(d.getElementById('payGo').textContent === 'Charge ₱245 · E-wallet', 'label follows the method: ' + d.getElementById('payGo').textContent);
-  pwd = q(d, 'input[data-dp="pwd"]'); pwd.checked = true; change(w, pwd); ok(/Charge ₱196 · E-wallet/.test(d.getElementById('payGo').textContent) || /Charge/.test(d.getElementById('payGo').textContent), 'label still a Charge label with a discount');
   click(w, q(d, 'button[data-split="1"]')); ok(/· Split$/.test(d.getElementById('payGo').textContent), 'label says Split in split mode');
 
   // sheet is not stuck after Close, and New order button closes

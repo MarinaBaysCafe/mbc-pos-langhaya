@@ -37,9 +37,6 @@
   test('exemptDiscount: not VAT-registered discounts the price', function () {
     eq(M.exemptDiscount(29000, { vatRegistered: false }), { base: 29000, vatRemoved: 0, discount: 5800, due: 23200 });
   });
-  test('stackPct', function () {
-    eq(M.stackPct([20, 20], false), 20); eq(M.stackPct([20, 20], true), 40); eq(M.stackPct([70, 60], true), 100); eq(M.stackPct([], true), 0);
-  });
   test('lineDiscount never goes above the line', function () {
     eq(M.lineDiscount(5000, 'fixed', 80), 5000); eq(M.lineDiscount(5000, 'fixed', 10), 1000); eq(M.lineDiscount(5000, 'pct', 20), 1000); eq(M.lineDiscount(5000, 'pct', 150), 5000);
   });
@@ -48,42 +45,14 @@
   function sumRecs(r) { var t = 0; r.recs.forEach(function (x) { t += x.amtC; }); return t; }
   var L = function (c, ld) { return { totalC: c, ld: ld || null }; };
   test('orderDiscount: no discount chosen', function () { var r = od([L(12000), L(14000)]); eq(r.totalC, 0); eq(r.recs, []); eq(r.grossC, 26000); });
-  test('orderDiscount: same answers as before when no line discount is used', function () {
-    var r = od([L(12000), L(14000)], [{ id: 'senior', name: 'Senior', pct: 20, scope: 'all' }]); eq(r.totalC, 5200); eq(sumRecs(r), 5200);
-    var r2 = od([L(12000), L(14000)], [{ id: 'pwd', name: 'PWD', pct: 20, scope: 0 }]); eq(r2.totalC, 2400);
-    var r3 = od([L(10000)], [], { kind: 'peso', value: 30 }); eq(r3.totalC, 3000);
-    var r4 = od([L(10000)], [], { kind: 'pct', value: 15 }); eq(r4.totalC, 1500);
-  });
   test('orderDiscount: a discount on one line', function () {
     var r = od([L(12000, { kind: 'pct', value: 20, id: 'senior', name: 'Senior' }), L(14000)]); eq(r.lineC, [2400, 0]); eq(r.totalC, 2400); eq(r.recs[0].kind, 'line'); eq(r.recs[0].line, 0);
   });
   test('orderDiscount: a fixed peso discount cannot go above its line', function () {
     var r = od([L(5000, { kind: 'fixed', value: 80 })]); eq(r.lineC, [5000]); eq(r.totalC, 5000);
   });
-  test('orderDiscount: order-level discounts are taken from what is left after line discounts', function () {
-    var r = od([L(10000, { kind: 'pct', value: 50 }), L(10000)], [{ id: 'emp', name: 'Employee', pct: 10, scope: 'all' }]);
-    eq(r.totalC, 5000 + 1500); eq(sumRecs(r), r.totalC);
-  });
-  test('orderDiscount: never more than the order, and the parts always add up', function () {
-    var r = od([L(10000, { kind: 'pct', value: 60 })], [{ id: 'a', name: 'A', pct: 100, scope: 'all' }], { kind: 'peso', value: 500 });
-    eq(r.totalC, 10000); eq(sumRecs(r), 10000); r.recs.forEach(function (x) { if (x.amtC < 0) throw new Error('negative'); });
-  });
-  test('orderDiscount: presets add up when stacking is on, only the biggest counts when it is off', function () {
-    var P = [{ id: 'pwd', name: 'PWD', pct: 20, scope: 'all' }, { id: 'sc', name: 'Senior', pct: 20, scope: 'all' }, { id: 'emp', name: 'Employee', pct: 10, scope: 'all' }];
-    var on = od([L(29000)], P, null, { stack: true }), off = od([L(29000)], P, null, { stack: false });
-    eq(on.totalC, 14500); eq(sumRecs(on), 14500); eq(off.totalC, 5800); eq(sumRecs(off), 5800);
-    eq(off.recs.length, 1);
-  });
-  test('orderDiscount: stays exact on odd amounts (the parts add up to the total)', function () {
-    var seed = 11; function rnd(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; }
-    for (var t = 0; t < 1500; t++) {
-      var lines = [], k = 1 + rnd(4), i;
-      for (i = 0; i < k; i++) lines.push(L(100 + rnd(40000), rnd(2) ? { kind: rnd(2) ? 'pct' : 'fixed', value: 1 + rnd(60), id: 'x', name: 'X' } : null));
-      var pre = [{ id: 'a', name: 'A', pct: [7.5, 10, 12.5, 20][rnd(4)], scope: 'all' }, { id: 'b', name: 'B', pct: 20, scope: rnd(k) }];
-      var r = od(lines, pre, rnd(2) ? { kind: 'peso', value: rnd(300) } : { kind: 'pct', value: rnd(40) }, { stack: !!rnd(2) });
-      if (sumRecs(r) !== r.totalC) throw new Error('recs ' + sumRecs(r) + ' total ' + r.totalC);
-      if (r.totalC > r.grossC || r.totalC < 0) throw new Error('total out of range');
-    }
+  test('orderDiscount: only one piece of a line is discounted', function () {
+    var r = od([{ totalC: 30000, oneC: 10000, ld: { kind: 'pct', value: 20, id: 'senior' } }]); eq(r.totalC, 2000); eq(sumRecs(r), 2000);
   });
 
   var fails = results.filter(function (r) { return !r.ok; }).length;

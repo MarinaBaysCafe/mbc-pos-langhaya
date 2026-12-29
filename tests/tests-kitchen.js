@@ -96,10 +96,10 @@ var fresh = sell([CROISSANT], { fix: corr3.id });                               
 K.send(fresh); up = ticketOf(A.id);
 eq([up.lines.length, up.done], [1, 0], 'food again after a correction: the ticket is back on the board');
 
-/* ---------- Mark corrected and Delete: the ticket goes VOID (the real shift-lib calls the hook) ---------- */
+/* ---------- Void and Delete: the ticket goes VOID (the real shift-lib calls the hook) ---------- */
 var V = sell([MOCHA]); K.send(V);
-ok(S.markCorrected(V.id, true) === true, 'mark corrected works on this order');
-eq([ticketOf(V.id).void, ticketOf(V.id).voidWhy], [1, 'corrected'], 'Mark corrected: the ticket is VOID (corrected)');
+ok(S.markCorrected(V.id, true) === true, 'void works on this order');
+eq([ticketOf(V.id).void, ticketOf(V.id).voidWhy], [1, 'corrected'], 'Void: the ticket is VOID (corrected)');
 var D1 = sell([CROISSANT]); K.send(D1);
 ok(S.deleteSale(D1.id), 'delete works on this order');
 eq([ticketOf(D1.id).void, ticketOf(D1.id).voidWhy], [1, 'deleted'], 'Delete: the ticket is VOID (deleted)');

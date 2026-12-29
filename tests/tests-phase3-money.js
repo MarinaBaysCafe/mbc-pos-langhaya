@@ -37,19 +37,6 @@ test('Senior and PWD: VAT registered takes the VAT off first and discounts the r
     var want = refMulDiv(r.base, pct * 100, 10000); if (r.discount !== want) throw new Error('discount ' + r.discount + ' vs ' + want);
   }
 });
-test('order discounts: line, preset and manual discounts always add up, never go below zero, never beat the price (5,000 random orders)', function () {
-  for (var i = 0; i < 5000; i++) {
-    var lines = [], n = ri(1, 5); for (var k = 0; k < n; k++) lines.push({ totalC: ri(100, 80000), ld: rnd() < 0.3 ? { kind: rnd() < 0.5 ? 'pct' : 'fixed', value: rnd() < 0.5 ? ri(1, 100) : ri(1, 900), id: 'x', name: 'L' } : null });
-    var presets = []; for (k = ri(0, 3); k > 0; k--) presets.push({ id: 'p' + k, name: 'P' + k, pct: [5, 10, 20, 50][ri(0, 3)], scope: rnd() < 0.5 ? 'all' : ri(0, n - 1) });
-    var manual = rnd() < 0.3 ? { kind: rnd() < 0.5 ? 'pct' : 'peso', value: ri(1, 120) } : null;
-    var r = M.orderDiscount({ lines: lines, presets: presets, manual: manual, rules: { stack: rnd() < 0.5 } }), sum = 0, gross = 0;
-    lines.forEach(function (l) { gross += l.totalC; });
-    r.recs.forEach(function (x) { if (!isInt(x.amtC) || x.amtC < 0) throw new Error('bad rec'); sum += x.amtC; });
-    if (!isInt(r.totalC) || r.totalC < 0 || r.totalC > gross) throw new Error('total out of range ' + r.totalC + ' of ' + gross);
-    if (sum !== r.totalC) throw new Error('recs add to ' + sum + ' but total is ' + r.totalC);
-    r.lineC.forEach(function (d, j) { if (d < 0 || d > lines[j].totalC) throw new Error('line discount out of range'); });
-  }
-});
 test('split payment and change: the parts add to the total, change is exact, 10,000 random orders', function () {
   for (var i = 0; i < 10000; i++) {
     var net = ri(1, 400000), parts = ri(1, 4), w = []; for (var k = 0; k < parts; k++) w.push(ri(1, 10));

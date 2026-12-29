@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. */
 /* The POS with the kitchen: Charge asks two things first, the sale makes a kitchen ticket (food only), the done screen shows the
-   kitchen line and the two copies, and Mark corrected / Delete / Correct order change the ticket. Needs jsdom. */
+   kitchen line and the two copies, and Void / Delete / Correct order change the ticket. Needs jsdom. */
 var K = require('./jsdom-kit'), FX = require('./fixtures'), ok = K.ok, sleep = K.sleep;
 function q(d, s) { return d.querySelector(s); }
 var LATTE = { name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 1, k: 'k1', cat: 'c1' };     // Drinks section: not food
@@ -50,13 +50,13 @@ async function charge(w, d) {
   ok(!q(d, 'button[data-pr="kit"]') && !!q(d, 'button[data-pr="bar"]'), 'drinks only: no Print Kitchen Copy, Print Bar Copy still there');
   ok(q(d, '#kStat') && /No food/.test(q(d, '#kStat').textContent), 'the kitchen line says there is no food');
 
-  // ---- Mark corrected and Delete make the ticket VOID (through the Orders screen)
+  // ---- Void and Delete make the ticket VOID (through the Orders screen)
   dom = await openPos([MOCHA]); w = dom.window; d = w.document;
   await charge(w, d);
   var id = w.MBShift.sales()[0].id;
-  ok(w.MBShift.markCorrected(id, true) === true, 'Mark corrected works (the order is kept, marked Corrected)');
+  ok(w.MBShift.markCorrected(id, true) === true, 'Void works (the order is kept, marked Corrected)');
   var tk = kitchen(w)[0];
-  ok(tk && tk.void === 1 && tk.voidWhy === 'corrected', 'Mark corrected: the ticket shows VOID (corrected)');
+  ok(tk && tk.void === 1 && tk.voidWhy === 'corrected', 'Void: the ticket shows VOID (corrected)');
   dom = await openPos([MOCHA]); w = dom.window; d = w.document;
   await charge(w, d);
   id = w.MBShift.sales()[0].id;

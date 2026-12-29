@@ -97,9 +97,9 @@ test('orders restored from the safety vault or another tab under the old names a
 test('the printed receipt and report say Corrected, not Refund', function () {
   var S = boot({ marinabays_menu_v1: MENU }); S.start(500, 'Ana'); var a = sellL(S, [latte()]); S.markCorrected(a.id);
   var p = fakeP(); S.saleReceipt(p, S.sales()[0]);
-  yes(p.out.indexOf('C:CORRECTED - NOT COUNTED') > -1, 'receipt says corrected'); yes(!/refund/i.test(p.out.join('\n')), 'no refund word');
+  yes(p.out.indexOf('C:VOID - NOT COUNTED') > -1, 'receipt says void'); yes(!/refund/i.test(p.out.join('\n')), 'no refund word');
   var q = fakeP(); S.reportReceipt(q, S.report(S.current())); var t = q.out.join('\n');
-  yes(/R:Corrected orders\|100\.00/.test(t) && /R:Corrected, not counted\|-100\.00/.test(t) && !/refund/i.test(t), 'report rows: ' + t);
+  yes(/R:Voided orders\|100\.00/.test(t) && /R:Voided, not counted\|-100\.00/.test(t) && !/refund/i.test(t), 'report rows: ' + t);
 });
 test('the correction box offers reasons, and can hide the cups and lids tick box', function () {
   var S = boot(); eq(typeof S.correctPrompt, 'function');

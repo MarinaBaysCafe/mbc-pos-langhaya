@@ -2,131 +2,87 @@
 
 Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. See the LICENSE file.
 
-Private tools for running the cafe. They work in a web browser and can be added to a phone's home screen. Everything is saved on the device first, so the apps keep working without internet. Sign in on the Sync page to share changes between phones.
+Private tools for running the cafe, used in a web browser or added to a phone's home screen. Everything is saved on the phone first, so it works without internet. Sign in on the Sync page to share data between phones. Do not share the repository or web address outside the cafe.
 
-Do not share the repository or the web address outside the cafe.
+This app is the cafe's own record. It is not a BIR-registered POS.
+
+## First-time setup (manager)
+
+1. **Menu:** add categories, sections, items, sizes, prices and add-ons.
+2. **Settings:** add your payment methods (Cash is already there). Add discounts named **PWD** and **Senior** at 20%. The name matters: it is how the app knows to ask for the ID. Turn on VAT only if the cafe is VAT-registered.
+3. **Printers:** pair the printer and drawer. Fill in the shop name, address, TIN and registration details, copied exactly from the shop's papers.
+4. **Security:** set the PIN and the Manager PIN.
+5. **Sync:** sign in on each phone. Roles (**manager** or **cashier**) come from the staff list in Firebase.
+6. **Inventory:** enter the opening count.
+
+Practice with **Test mode** (Backup and reset) so test orders stay out of real totals. Turn it off before real sales.
 
 ## A normal day
 
-1. **Start a shift** in Shift (or when the POS asks). Enter the starting cash in the drawer.
-2. **Take orders** in the POS and press Charge.
-3. **Record expenses** in Expenses as they happen.
-4. **Count the cash** in the Money counter, then **end the shift** in Shift. Enter the actual cash and who is closing.
-5. **Check the day** in the Calendar.
+1. **Start a shift** (Shift, or when the POS asks). Count the starting cash by bills and coins.
+2. **Take orders** in the POS and charge them.
+3. **Record expenses** in Expenses as they happen. Pick cash or online: only cash expenses lower the drawer.
+4. **End the shift:** count the closing cash (the amount that stays in the drawer) and the cash sales separately, type your name, and press End. The closing cash should match the starting cash.
+5. Save the backup file when asked.
+
+### Centavos
+
+The cash counters go down to ₱1 only. When an amount has centavos (for example ₱79.20), the cashier counts the extra as ₱1. The shift may then show a small "over".
+
+## Selling (POS)
+
+- Tap an item, pick size, choices and add-ons, then Add. Choose dine in or take out.
+- **Hold** parks an order. **Out of stock** turns items off.
+- Press **Charge**, choose the payment method (or **Split payment**), and type the cash received.
+- Confirm **Read the order back**, then **Confirm payment**, then pick the beeper and table number or Skip.
+- The sale is saved, the receipt prints, and food goes to the kitchen screen. **Print Bar Copy** and **Print Kitchen Copy** are extra copies.
+- Receipt numbers run like `P1-000123` (one series per POS, never restarts). The queue number restarts each shift.
+
+## Discounts
+
+Discounts are given **per item only**. There is no whole-order discount and discounts never stack.
+
+1. Open the order and press the item, then **Discount**.
+2. Pick **PWD** or **Senior**. It applies to **one piece** of that item, the one the customer consumes. With 3 lattes on one line, only 1 is discounted.
+3. Press **Charge** and type the name and ID number from the card.
+
+- Each line can carry one discount. Choosing another replaces it.
+- A person who is both senior and PWD uses one of the two.
+- If the same person also consumes another item (a drink and a pastry), discount that item's line too.
+- A custom % or peso amount can also be set on one item. Above the limit in Settings it needs the PIN.
+
+## Fixing mistakes (Orders)
+
+| Button | Use it when | What happens |
+|---|---|---|
+| **Correct order** | Wrong items or payment method | The order reopens. The old one is marked Corrected once you charge the new one. No money is returned. |
+| **Void** | The invoice should not count | Needs a reason. Kept on file and in the sales journal, left out of totals. No money is returned. |
+| **Refund** | Money really goes back to the customer | Needs the Manager PIN and an open shift. |
+
+## Cash, reports and checks
+
+- **Drawer** opens the cash drawer without a sale (logged).
+- **X-read** (Shift) shows the shift so far without closing it. Closed shifts cannot be reopened. See them under History.
+- **Calendar** shows each day. **Analytics** shows sales, expenses and profit over a range.
+- **Check data** lists records that look wrong, such as an open shift or a big cash difference.
+- **Money counter** is a daily cash tally.
+
+## BIR reports
+
+Home, BIR reports (managers). Run the **Z-reading** once after the last shift of the day. Export the **sales journal** and **activity log** as CSV. The invoice ledger and grand total are kept on each phone, separate from the sales data: a reset or restore does not clear them, and a backup file carries a copy. Clearing the browser's site data does erase them, so keep backups.
+
+Slips print **NOT A VALID INVOICE** until Printers has the registered name, address, TIN, MIN, serial number, PTU number and date, and supplier accreditation number, copied from the BIR papers.
+
+## Inventory
+
+- Pick Bar, Kitchen or Stockroom and the date. Fill **IN** and **OUT**. OI comes from the last closing count, TOTAL = OI + IN, CI = TOTAL - OUT.
+- A blank OUT means nothing was used. `0` or `OS` means out of stock.
+- When a shift closes, cups and lids used by its drinks are added to the Bar **OUT**.
+- **Output** copies the day as text or saves it as PDF or .txt.
 
 ## Who can see what
 
-Each person signs in on the Sync page with their own Google account. The owner makes a line for each person in Firebase (staff list) with the role **manager** or **cashier**.
-
-- **Owner and manager:** everything.
-- **Cashier:** the POS, Receipts, Expenses, Money counter, Inventory, Printers and Sync. A cashier can start and end a shift, but does not see the totals or the report. Analytics, Calendar, Check data, Backup and reset, Menu, Recipes, Settings, Security and the shift History are for managers only.
-- A manager can open a cashier phone for 10 minutes with the **Manager PIN** (Security).
-- A phone that never signed in is not limited.
-
-## Orders in Google Sheets
-
-Every order can also be written to a Google Sheet, one row per item. Setup is in `docs/google-sheets/README.md`. Each phone that takes orders needs the web address and secret code (Backup and reset, Google Sheets, managers only). The sheet is a report copy; the app stays the real record.
-
-## POS (pos.html)
-
-- Tap items to build an order. Pick the size and add-ons when asked, and choose dine in or take out.
-- **Charge**
-  - **Discounts:** turn on PWD (20%), Senior Citizen (20%) or Employee (10%). Several can be on at once and they add up. Each can apply to the whole order or to one item. There is also a free ₱ or % field for other discounts.
-  - **Payment:** each payment method has its own amount. Cash can be left blank to cover the rest. Press **Rest** next to a method to fill in whatever is still unpaid after the other amounts. Use the Exact, 100, 200, 500 and 1,000 buttons for cash received.
-  - Press **Charge**. Two pop-ups come first: **Read the order back** (read the items, options and notes to the customer, then Yes, that is right) and **Confirm payment** (the payment mode and the change, then Charge). **Back** on either one returns to the order. Then the beeper and table pop-up, as before.
-  - The sale is saved. The customer receipt prints automatically if a printer is set up (turn this off in Settings). The receipt number is `#<shift>-<queue>-<MMDDYY>`, for example `#50-01-120726` (shift 50, queue 1, 7 December 2026). Receipts made before this change keep their old numbers.
-  - **Sent to kitchen.** The food of the order goes to the kitchen screen by itself. The line under the sale says **Sent to kitchen** once the cloud has it. If it does not, it says why (usually no internet or not signed in) and **Retry** sends it again. Drinks are never sent to the kitchen, and an order with no food sends nothing.
-  - **Print Bar Copy** prints the receipt with BAR COPY at the top. **Print Kitchen Copy** prints the food only, as a backup for the kitchen screen (shown only when the order has food). After a copy has printed its button says **Print Again**. **Print again** (the receipt) is still on the same screen.
-- **Items are grouped by category.** In the order and on the receipt, the items are listed under their category (Drinks, Food, Pastries... whatever you set up in the Menu app), in the order of the categories, with a heading for each and a dashed line between, for example Drinks, a dashed line, Food, a dashed line, Other. The headings only show when the order has more than one category. Items whose section has no category, and extras (like Rice), are listed last under Other. Two sections of the same category (Hot coffee and Iced coffee under Drinks) are one list.
-- **Option groups.** A section can ask for choices on every item, for example Type (Hot or Iced) or Sugar (Less or Extra). They show in the item sheet under the size. A required group starts on its first choice, so one tap on Add is enough. An optional group starts on none; tap a chosen choice again to take it off. The choices show in the order, on the receipt and in Orders. Two different choices are two lines in the order. Set them up in the Menu app (see Menu).
-- **Out of stock.** The **Out of stock** button in the bar at the top (next to Drawer) opens the list of every item with a switch for each. Switching an item to Out of stock is instant and is kept. In the menu it is greyed out and says "Out of stock", and it cannot be added to an order (also not by barcode). The button shows how many items are out. Switch it back the same way. Cashiers can use it; it does not need the menu to be changed. With sync on, the other phones get the change; a phone that has the POS open is asked to refresh.
-- **Beeper and table number.** When you press Charge (after the two pop-ups), a pop-up asks for the beeper number and the table number (big buttons, 1 to 12). Tap a number again to un-pick it. **Skip** or the X carries on with no numbers, and **Back** goes back to Charge. The numbers print on the receipt and show in Orders. In Settings you can add or take away numbers, or turn the pop-up off.
-- **Owner's order.** A small button at the bottom of Charge. It puts the order on E-wallet and marks it as bought by the owner. If a family member ordered, type their name in the customer name box as usual. The name stays. Choosing another payment method turns the mark off.
-- **Big amounts.** Typed amounts above 9,999,999.99 or below 0 cannot be charged. The POS asks "is this right?" before saving an order of 20,000 or more, or when the change is 5,000 or more.
-- **Search** also finds Extras (like Rice) and words in a section's note.
-- **Orders** shows today's orders.
-  - **PIN approval:** if a PIN is set in Security, Mark corrected, Correct order, Delete, Delete shift and any manual "Other discount" ask for the PIN (and an optional reason). Each one is written to the **Activity log** in Settings (kept on that phone only).
-  - **No money is ever returned.** There are no refunds. A mistake by the cashier (the wrong payment method, an order that changed) is a **correction**. The corrected order stays on file, is marked **Corrected**, and is left out of the sales totals, the cash drawer and the e-wallet totals.
-  - **Correct order:** opens the order again with the same items. Change the items or pick the right payment method and complete it. The old order is marked Corrected when you complete the new one, so the drawer and the e-wallet totals come out right (for example: recorded as e-wallet but paid in cash, the new order is cash and the e-wallet total drops).
-  - **Mark corrected:** leaves the order out of the totals without recording a new one (for an order that should not count).
-  - Both ask for a reason (Wrong payment method, Order changed, Other). Only orders of the open shift can be corrected; an order of a closed shift is fixed in its report.
-  - **Delete:** removes the order completely. Only available for orders in the shift that is still open. To keep it on file, use Mark corrected instead.
-
-## Analytics (analytics.html)
-
-- Pick a range (7 days, 30 days, this month, last month, 3 months, all time or your own dates). Cards show income, expenses and profit against the period before.
-- Charts: income and expenses with a profit line, running total, where the money goes, sales mix, best weekdays, busy hours, top items and the last 6 months. Tap a bar to see its numbers.
-
-## Check data (checks.html)
-
-- Finds records that may not make sense: a shift left open, a big cash difference, an odd starting cash, orders with no shift or no amount, cash received below the bill, very large or double expenses, expenses dated in the future, and a money count that differs from the shift. Each one has choices (fix, delete or keep). Nothing changes until you tap.
-
-## Shift (shift.html)
-
-- The starting cash is filled in with the same amount as the last shift. The extra cash over it is the cash sales (less cash paid out).
-
-- **Shift** tab: the open shift, its sales so far, and the buttons to start or end it.
-- **Ending a shift:** enter the actual cash. The report shows the expected cash, the difference, sales, corrected orders (not counted), discounts, cash and e-wallet totals. The cups and lids used by the day's drinks are put into **OUT** on the Bar sheet of Inventory as soon as the shift is closed.
-- **History** tab: every closed shift. Open one to print it, see its day in the Calendar, or **Delete shift**. Deleting asks twice and removes the shift and all of its orders (expenses and the money counter are left alone). The cups and lids of that shift come off the Inventory sheet again.
-- Closed shifts cannot be reopened.
-
-## Inventory (inventory.html)
-
-The paper count sheets, kept on the phone and in the cafe's database (backed up, synced and reset with everything else).
-
-- **Bar / Kitchen / Stockroom** tabs: pick the date, then fill **OI | IN | TOTAL | OUT | CI** for each item. OI is the last closing count and is locked. TOTAL = OI + IN. CI = TOTAL - OUT, never typed. A blank OUT means nothing was used. `0` or `OS` means out of stock.
-- **Opening count** (Setup): the only CI you type. Pick the date it belongs to, fill the numbers, save. The next day starts from it.
-- **Bar IN of an item that is also in the Stockroom** is added to the Stockroom OUT (switch it to "It was a delivery" to skip).
-- **Cups and lids from the POS.** When a shift is closed, the cups and lids that its drinks used go into **OUT** on the Bar sheet of that day (12oz dabba, 16oz dabba, 22oz dabba, 12oz double wall, Dome lids, Flat lids, Black lids). The note under the row says "From sales".
-  - The numbers are worked out from the sales of every closed shift of that date, so a second shift, a correction or a deleted shift just changes the total. A corrected order counts the drink as made, unless "Return cups/lids to stock" was ticked.
-  - If you type a different OUT, your number stays and the row offers **Use N** to go back to the sales number. OI, IN and the opening count are never changed by the POS.
-  - Nothing is added while the shift is still open. Items that are not on the Bar list are skipped.
-- **Output**: copy the day as text, or save it as PDF (the paper form) or .txt.
-- **Setup** also holds the item lists, light/dark, and a backup of only the inventory (the full backup is in Data).
-- Open a day from the Calendar, or with `apps/inventory/?date=2026-11-27&tab=kitchen`.
-- The old stock list (counts with + and -, Used/Added, Daily table, .xlsx) is gone. Its data is still in backups; nothing reads it any more.
-
-## Calendar (calendar.html)
-
-- A month grid that opens on today. Teal numbers are net sales and brown numbers are expenses. Tap a day to see its sales, shifts, money counter, expenses, cups and lids from sales, and how far each inventory sheet got (tap one to open it).
-
-## Settings (settings.html)
-
-- **Auto-print** the receipt after charging.
-- **Payment methods:** Cash is always there. Add e-wallets or cards, or rename them. They can be split with cash when charging.
-- **Discounts:** add, rename or change the percentages.
-- **Inventory units:** the list offered on the Unit field.
-- **Reset settings:** puts only these settings back to the defaults. Sales, shifts, menu, inventory and recipes are never touched. **Undo reset** brings the old settings back.
-
-## Printers and receipts (printers.html)
-
-- **Cash drawer:** plug the drawer into the printer's RJ11/RJ12 socket. In the printer's settings pick **Open on cash and split payments** (e-wallet payments do not open it), and press **Test**. If nothing opens, try **Pin 5**. A **Drawer** button then appears in the POS to open it without a sale (this is logged). Does not work with the print dialog.
-- Add a printer (Bluetooth or USB) and choose it once. It stays paired until you press **Unpair**. Bluetooth printers reconnect by themselves when the POS opens or the link drops.
-- **Paper size:** 58, 76, 80 and 112 mm rolls, and A6, A5, A4 and Letter pages. Pages only work with the Print dialog type. For the Print dialog you can also choose where the receipt sits on the paper: Center (the default), Left or Right.
-- Web Bluetooth does not work in iPhone Safari. Use Chrome on Android or a computer.
-
-## Menu (menu.html, managers only)
-
-- **Categories** (Drinks, Food, Pastries... the kind of item, in your own words): on the Sections tab, add, rename, delete and reorder them. Renaming a category renames it on all its sections. Deleting one leaves its sections with no category (listed under Other); nothing else is lost. The order of the categories is the order on the receipt and in the order list.
-- **Sections** (Hot coffee, Iced coffee, Mains... you name them): add, rename, delete and reorder them (the arrows) on the Sections tab. The order here is the order of the buttons in the POS. Each section belongs to one category: pick it in the Category box of the section (or choose **+ New category...** to make one there). Deleting a section asks what to do with its items.
-- **Items:** name, description, section and one or more sizes with a price each (a plain item has one size). Pick a section on the Items tab to move its items up and down with the arrows; the order is the order in the POS.
-- **Option groups** (in a section): choices the cashier picks on every item of that section, for example Type: Hot, Iced or Lid: Flat, Dome. Press **Add option group**, give it a name, type the choices with commas between, and tick **Required** if one must always be picked (the first choice is picked to start). An option group has no price; for extras that cost money use Add-ons. Nothing is fixed in the app: there is no built-in Drinks or Food list. Which sections use cups and lids for the stock counts is worked out from the category name (a name with "drink" in it) or from the sizes, as before.
-- **Out of stock** box on an item: the same list as the POS Out of stock button.
-- Old menus keep working as they are. Option groups start empty and every item, size, price, group, lid and note stays as it was.
-
-## Other pages
-
-| Page | What it does |
-|---|---|
-| `apps/home/` | Home page with links to everything |
-| `apps/money-counter/` | Daily cash count |
-| `apps/expenses/` | Daily expenses |
-| `apps/recipes/` | Recipes and cost |
-| `apps/menu/` | Menu editor (sections, items, sizes, prices, option groups, add-ons, out of stock) |
-| `apps/data/` | Backup, restore, and start fresh (set everything to zero) |
-| `apps/security/` | PIN lock |
-| `apps/sync/` | Sign in and see the cloud sync status |
-| `apps/kitchen/` | Kitchen screen: food tickets for the kitchen tablet (see Kitchen screen setup) |
+Cashiers get the POS, Receipts, Expenses, Money counter, Inventory, Printers and Sync, and can start and end a shift without seeing totals. Everything else is for managers. A manager can unlock a cashier phone for 10 minutes with the Manager PIN. A phone that never signed in is not limited.
 
 ## Backups and cloud sync
 
@@ -135,14 +91,6 @@ The paper count sheets, kept on the phone and in the cafe's database (backed up,
 - Resetting in Data also clears the same data on every other signed-in phone.
 - If two phones change the same record, the one saved last wins.
 - Firestore rules: the lists use the collections `sync_config`, `sync_invlog` and `sync_dailyinv` (the daily inventory sheets: one record per day and sheet, merged item by item, so a POS phone closing a shift and a phone counting the Bar do not overwrite each other). If your rules only allow certain collections by name, add these.
-
-## Folder layout
-- `index.html` opens the home page. It stays in the top folder so the old address and installed apps keep working. `404.html` sends old page addresses (like `pos.html`) to the new place.
-- `sw.js` is the offline helper. It must stay in the top folder. `firestore.rules` is for the Firebase console.
-- `apps/` has one folder for each screen (Inventory is a small app of its own, with `js/` and `css/` inside `apps/inventory/`): home, pos, receipts, shift, inventory, recipes, menu, expenses, money-counter, calendar, analytics, checks, data, settings, printers, security, sync, qr-print, public-menu and kitchen. Files that only one screen uses sit in that screen's folder (for example `apps/pos/barcodes.js`).
-- `shared/js` is code used by more than one screen (data, shifts, sync, printing, PIN). `shared/css` is the look. `shared/icons` is pictures and app icons.
-- `docs/` has the barcode menu PDF. `tools/` has the script that makes it. `tests/` has all the tests.
-- Every screen is at the same depth (`apps/<name>/`), so links between screens look like `../shift/`. After you add or change a file, raise `CACHE` in `sw.js` and add the file to its list.
 
 ## Public menu and QR code
 - In the Menu app, open the Items tab and tap **Publish menu**. This sends a safe copy of the menu (names, sizes, prices, add-ons, out of stock) to a public page. Costs, recipes, stock and sales are never sent. Items marked "price needs checking" are left out. You must be signed in on the Sync page.
@@ -168,7 +116,7 @@ What the kitchen sees:
 - **DINE IN / TAKE OUT**, the beeper, table or queue number, the receipt number, the time and the age in minutes. A ticket turns **red after 60 minutes**.
 - **Done** takes the ticket off the board. **Recall** lists the last 5 done tickets; **Put back** brings one back.
 - **UPDATED** (yellow): the order was corrected. Changed or new items are highlighted, and items taken out are struck through as **CANCELLED**.
-- **VOID** (red): the order was marked corrected or deleted in the POS. Do not make it.
+- **VOID** (red): the order was voided or deleted in the POS. Do not make it.
 
 Test it once before the first service:
 1. On the POS, sell a Mocha (food) and a Latte (drink). Charge it. The done screen should say Sent to kitchen.
@@ -185,10 +133,7 @@ All dates and times use Philippine time (Asia/Manila), whatever the device's own
 
 ## For the person maintaining the code
 
-- The look (colors, fonts, header) lives in `shared/css/brand.css`. Change the colors at the top and every page follows.
-- Starting data lives in `shared/js/menu-default.js`. The Inventory item lists start from `apps/inventory/js/data/seed.js` (`shared/js/inventory-default.js` is only the old stock list). Once something is changed in an app, the app keeps its own copy on that device.
-- `shared/js/pos-config.js` holds the editable settings, `shared/js/daily-inv.js` the daily inventory database and its link to the POS (cups and lids into OUT; keep its `KEY` equal to `STORAGE_KEY` in `apps/inventory/js/config.js`), `shared/js/shift-lib.js` sales and shifts, `shared/js/cloud.js` the sync.
-- When a file changes, raise the version number in `sw.js` so phones load the new files. The app now opens from the phone's saved copy first (fast on weak internet) and updates in the background, so a new version shows on the second open unless the version number is raised.
-- `shared/js/guard.js` holds the PIN approval and the activity log.
-- `shared/js/menu-snapshot.js` builds the public menu copy, `apps/public-menu/` shows it, `apps/qr-print/` prints the QR cards, `apps/qr-print/qrcode.js` is the MIT licensed QR library (see `apps/qr-print/qrcode-LICENSE.txt`).
-- Tests: open `tests/index.html`, or run `node tests/tests-kitchen.js` and `node tests/tests-kitchen-pos.js` (kitchen tickets, the POS kitchen flow), `node tests/tests-money.js`, `node tests/tests-shift.js`, `node tests/tests-storage.js`, `node tests/tests-public.js`, `node tests/tests-sync.js`, `node tests/tests-inventory.js`. The page tests (jsdom) do not run ES modules, so the Inventory screen itself is only checked to load; try it in a browser after changing `apps/inventory/js`.
+- `apps/` has one folder per screen, `shared/js` the common code, `docs/` the papers, `tests/` the tests.
+- After changing files, raise `CACHE` in `sw.js` and `cache` in `shared/js/version.js`, and list new files in `sw.js`.
+- Run `npm ci` then `npm test`.
+- Orders can also be copied to Google Sheets: see `docs/google-sheets/README.md`.
