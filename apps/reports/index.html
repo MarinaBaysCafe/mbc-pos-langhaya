@@ -73,6 +73,7 @@
 <script src="../../shared/js/money.js"></script>
 <script src="../../shared/js/problems.js"></script>
 <script src="../../shared/js/orderdb.js"></script>
+<script src="../../shared/js/fiscal.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
 <script src="../../shared/js/stock.js"></script>
@@ -129,7 +130,7 @@ MBShift.ready(function () {
     function tbl(rows, a, b) { return rows.length ? '<table class="tbl">' + rows.map(function (q) { return '<tr><td>' + esc(q[0]) + '</td><td class="n">' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' : '<p class="note">None.</p>'; }
     $('dsBody').innerHTML = '<div class="grp">By discount type</div>' + tbl(x.byType.map(function (q) { return [q.name, N(q.cents)]; })) + '<div class="grp">By employee</div>' + tbl(x.byEmp.map(function (q) { return [q.name, N(q.cents)]; })) +
       '<div class="grp">Deleted orders</div><div class="wrap">' + (x.deleted.length ? '<table class="tbl"><tr><th>Date</th><th>Receipt</th><th class="n">Amount</th><th>By and why</th></tr>' + x.deleted.map(function (q) { return '<tr><td>' + esc(q.date) + '</td><td>' + esc(q.rno) + '</td><td class="n">' + N(q.cents) + '</td><td>' + esc((q.by || '') + (q.why ? ' · ' + q.why : '') + (q.mgr ? ' · manager PIN' : '') + (q.via === 'shift' ? ' · with its shift' : '')) + '</td></tr>'; }).join('') + '</table>' : '<p class="note">No deleted orders in this period.</p>') + '</div>' +
-      '<div class="grp">Corrected orders</div><div class="wrap">' + (x.corrected.length ? '<table class="tbl"><tr><th>Date</th><th>Receipt</th><th class="n">Amount</th><th>Employee</th></tr>' + x.corrected.map(function (q) { return '<tr><td>' + esc(q.date) + '</td><td>' + esc(q.rno) + '</td><td class="n">' + N(q.cents) + '</td><td>' + esc(q.emp) + '</td></tr>'; }).join('') + '</table>' : '<p class="note">No corrected orders in this period.</p>') + '</div>';
+      '<div class="grp">Voided orders</div><div class="wrap">' + (x.corrected.length ? '<table class="tbl"><tr><th>Date</th><th>Receipt</th><th class="n">Amount</th><th>Employee</th></tr>' + x.corrected.map(function (q) { return '<tr><td>' + esc(q.date) + '</td><td>' + esc(q.rno) + '</td><td class="n">' + N(q.cents) + '</td><td>' + esc(q.emp) + '</td></tr>'; }).join('') + '</table>' : '<p class="note">No corrected orders in this period.</p>') + '</div>';
     return x;
   }
   function paintShifts(r) {
@@ -173,7 +174,7 @@ MBShift.ready(function () {
     else if (view === 'disc') { var x = R.discountReport(r.from, r.to);
       d = { title: 'Discounts and voids', subtitle: title(r), sections: [{ heading: 'By discount type', headers: ['Type', 'Amount (PHP)'], widths: [350, 165], align: ['l', 'r'], rows: x.byType.map(function (q) { return [q.name, P(q.cents)]; }) }, { heading: 'By employee', headers: ['Employee', 'Amount (PHP)'], widths: [350, 165], align: ['l', 'r'], rows: x.byEmp.map(function (q) { return [q.name, P(q.cents)]; }) },
         { heading: 'Deleted orders', headers: ['Date', 'Receipt', 'Amount', 'By and why'], widths: [60, 85, 60, 310], align: ['l', 'l', 'r', 'l'], rows: x.deleted.map(function (q) { return [q.date, q.rno, P(q.cents), (q.by || '') + (q.why ? ' - ' + q.why : '') + (q.mgr ? ' - manager PIN' : '')]; }) },
-        { heading: 'Corrected orders', headers: ['Date', 'Receipt', 'Amount', 'Employee'], widths: [60, 85, 60, 310], align: ['l', 'l', 'r', 'l'], rows: x.corrected.map(function (q) { return [q.date, q.rno, P(q.cents), q.emp]; }) }] }; }
+        { heading: 'Voided orders', headers: ['Date', 'Receipt', 'Amount', 'Employee'], widths: [60, 85, 60, 310], align: ['l', 'l', 'r', 'l'], rows: x.corrected.map(function (q) { return [q.date, q.rno, P(q.cents), q.emp]; }) }] }; }
     else { var m = R.margin(r.from, r.to); var mr = m.rows.map(function (e) { return [e.name + (e.missing ? ' (no cost for ' + e.missing + ')' : ''), String(e.qty), P(e.cents), P(e.cost), P(e.margin), String(e.pct)]; });
       d = { title: 'Gross margin', subtitle: title(r), sections: [{ heading: 'Summary', headers: ['Sales without VAT', 'Cost of goods', 'Margin', 'Margin %'], widths: [150, 150, 130, 85], align: ['r', 'r', 'r', 'r'], rows: [[P(m.sales), P(m.cogs), P(m.margin), String(m.pct)]], note: m.estimated ? m.estimated + ' older orders had no saved cost, so their cost is an estimate from today\'s recipes.' : '' }, { heading: 'By item (today\'s recipe cost)', headers: ['Item', 'Sold', 'Sales', 'Cost', 'Margin', '%'], widths: [215, 50, 70, 70, 70, 40], align: ['l', 'r', 'r', 'r', 'r', 'r'], rows: mr }] }; }
     d.footer = "Marina Bay's Cafe  -  made " + D.todayPH();

@@ -36,3 +36,5 @@ Update on 13 December 2026 (hardening Phase 3, reports, receipts and legal): New
 Update on 13 December 2026 (hardening Phase 4, storage and sync strength): Shows the sync status chip (Online or Offline, how many are waiting). The page script waits for the orders to load before it starts (instant in the old storage). Home also makes the daily automatic backup and the daily storage check a few seconds after it opens.
 
 Update on 22 December 2026 (hardening Phase 5, security and launch readiness): This page now loads shared/js/errlog.js, which keeps a small error log on this phone. Nothing else on this page changed.
+
+Update on 29 December 2026: dashboard regrouped (Every day, Sales and reports, Menu and stock, Settings), Open point of sale moved under the shift card, alerts moved above the lists. Shared usability styles added in shared/css/ui.css. Data touched: none. Check on a cashier phone and a manager phone.

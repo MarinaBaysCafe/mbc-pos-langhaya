@@ -169,6 +169,7 @@
 <script src="../../shared/js/version.js"></script>
 <script src="../../shared/js/problems.js"></script>
 <script src="../../shared/js/orderdb.js"></script>
+<script src="../../shared/js/fiscal.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/kitchen.js"></script>
 <script src="../../shared/js/sheets.js"></script>
@@ -398,7 +399,7 @@ MBShift.ready(function () {
   function cartTotal() { var t = 0; cart.forEach(function (l) { t += lineTotal(l); }); return t; }
   var MM = window.MBMoney;
   // the discount chosen on one line, in centavos (never more than the line)
-  function lineDiscC(l) { return l.ld ? MM.lineDiscount(MM.toC(lineTotal(l)), l.ld.kind, l.ld.value) : 0; }
+  function lineDiscC(l) { return l.ld ? MM.lineDiscount(MM.toC(lineUnit(l)), l.ld.kind, l.ld.value) : 0; }
   function ldText(l) { return (l.ld.name || 'Discount') + (l.ld.kind === 'pct' && l.ld.name && !/%/.test(l.ld.name) ? ' ' + l.ld.value + '%' : ''); }
   // order total after the discounts chosen on lines
   function cartNet() { var t = MM.toC(cartTotal()); cart.forEach(function (l) { t -= lineDiscC(l); }); return MM.fromC(t); }
@@ -890,7 +891,7 @@ MBShift.ready(function () {
   }
   function renderLineDisc() {
     var l = cart[ldS.i], cfg = CFG();
-    var h = '<div class="sh-head"><div class="t"><b>Discount</b><span>' + esc(l.name) + (l.opt ? ' (' + esc(l.opt) + ')' : '') + ' · ' + D.pesoShort(lineTotal(l)) + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
+    var h = '<div class="sh-head"><div class="t"><b>Discount</b><span>' + esc(l.name) + (l.opt ? ' (' + esc(l.opt) + ')' : '') + ' · ' + D.pesoShort(lineTotal(l)) + (l.qty > 1 ? ' · discount is for 1 piece only' : '') + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
     h += '<div class="sect">Quick discounts</div><div class="quick">' + cfg.discounts.map(function (p) { return '<button data-ldp="' + esc(p.id) + '">' + esc(p.name) + ' ' + p.pct + '%</button>'; }).join('') + '</div>';
     h += '<div class="sect">Other amount</div><div class="frow"><div class="seg2"><button data-ldk="pct" class="' + (ldS.kind === 'pct' ? 'on' : '') + '">%</button><button data-ldk="fixed" class="' + (ldS.kind === 'fixed' ? 'on' : '') + '">₱</button></div>' +
       '<input autocomplete="off" class="field num" id="ldVal" style="max-width:110px" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="' + esc(ldS.value) + '"></div>';
@@ -899,7 +900,7 @@ MBShift.ready(function () {
     h += '</div><div class="sh-foot">' + (l.ld ? '<button class="text-btn danger" id="ldRemove">Remove</button>' : '<button class="text-btn" id="ldBack">Back</button>') + '<button class="primary" id="ldApply">Apply</button></div>';
     $('sheet').innerHTML = h; refreshLd();
   }
-  function ldCents() { return MM.lineDiscount(MM.toC(lineTotal(cart[ldS.i])), ldS.kind, parseFloat(ldS.value) || 0); }
+  function ldCents() { return MM.lineDiscount(MM.toC(lineUnit(cart[ldS.i])), ldS.kind, parseFloat(ldS.value) || 0); }
   function refreshLd() { var l = cart[ldS.i], c = ldCents(); $('ldAmt').textContent = c ? '-' + money(MM.fromC(c)) : '₱0.00'; $('ldNew').textContent = money(MM.fromC(MM.toC(lineTotal(l)) - c)); }
   $('sheet').addEventListener('input', function (e) {
     if (mode !== 'ld') return;
@@ -916,7 +917,7 @@ MBShift.ready(function () {
     if (e.target.id === 'ldApply') {
       var v = parseFloat(ldS.value) || 0, c = ldCents();
       if (v <= 0 || c <= 0) { D.toast('Enter a discount amount'); return; }
-      var pct = c / MM.toC(lineTotal(l)) * 100, lim = (CFG().discRules || {}).limitPct || 0, why = ldS.reason.trim();
+      var pct = c / MM.toC(lineUnit(l)) * 100, lim = (CFG().discRules || {}).limitPct || 0, why = ldS.reason.trim();
       if (pct > lim) {          // a typed-in discount above the limit needs the PIN
         var g = await MBGuard.ask({ title: 'Manual discount', detail: l.name + ': ' + money(MM.fromC(c)) + ' off (' + pct.toFixed(1) + '%).' });
         if (!g.ok) return;
@@ -964,32 +965,18 @@ MBShift.ready(function () {
       '<button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
     h += list.map(function (s) {
       var row = '<button class="prow" data-oid="' + esc(s.id) + '"><div class="what"><b>' + esc(saleLabel(s)) + ' · ' + esc(S.fmtTime(s.t)) +
-        (s.cor ? '<span class="badge warn">' + (s.rfd ? 'Refunded' : 'Corrected') + '</span>' : '') + '</b><span class="s">' + esc(S.typeText(s.type)) + ' · ' + esc(linesText(s)) + '</span></div><div class="r num">' + D.pesoShort(s.net) + '</div></button>';
+        (s.cor ? '<span class="badge warn">' + (s.rfd ? 'Refunded' : 'Void') + '</span>' : '') + '</b><span class="s">' + esc(S.typeText(s.type)) + ' · ' + esc(linesText(s)) + '</span></div><div class="r num">' + D.pesoShort(s.net) + '</div></button>';
       // orders of the open shift can be swiped to delete (PIN needed); older ones can only be looked at and reprinted
-      return S.current() && s.shift === S.current().no ? '<div class="swrow"><button class="sw-del" data-odel="' + esc(s.id) + '" tabindex="-1" aria-hidden="true">Delete</button><div class="sw-in">' + row + '</div></div>' : row;
+      return row;
     }).join('') || '<div class="empty">No orders on this day.</div>';
     h += '</div><div class="sh-foot"><a class="secondary tap" href="../receipts/">All receipts</a><button class="primary" data-close>Close</button></div>';
     $('sheet').innerHTML = h;
   }
-  // delete an order of the open shift for good: confirm, PIN, and a line in the activity log
-  async function deleteOrder(s) {
-    var dp = await S.deletePrompt({ title: 'Delete ' + saleLabel(s) + ' (' + money(s.net) + ')', detail: 'It stays on file as Deleted and is left out of sales, the drawer and reports. A manager can bring it back. To keep it as Corrected instead, use Mark corrected.', ok: 'Delete order' });
-    if (!dp.ok) return;
-    var g2 = await MBGuard.ask({ title: 'Delete ' + saleLabel(s), detail: money(s.net) + ' will be marked Deleted.' });
-    if (!g2.ok) return;
-    var lbl = saleLabel(s) + ' · ' + money(s.net) + ' · ' + linesText(s), why2 = [dp.reason, g2.reason].filter(Boolean).join(' · ');
-    if (S.deleteSale(s.id, { by: (S.current() || {}).openedBy, why: why2, mgr: g2.mgr })) { MBGuard.log('Delete order', lbl, why2, { before: { status: 'active', net: s.net, pay: s.pay }, after: { status: 'deleted' } }); hId = null; paintOrdBtn(); renderHist(); D.toast('Order deleted'); } else D.toast('Could not delete this order');
-  }
-  $('sheet').addEventListener('click', function (e) {
-    if (mode !== 'hist') return;
-    var b = e.target.closest('button[data-odel]'); if (!b) return;
-    var s = saleById(b.getAttribute('data-odel')); if (s) deleteOrder(s);
-  });
   function renderOrd(id) {
     var s = saleById(id); if (!s) { renderHist(); return; }
     mode = 'ord'; hId = id;
     var h = '<div class="sh-head"><button class="icon-btn" data-hback aria-label="Back">&#8249;</button><div class="t"><b>' + esc(saleLabel(s)) + '</b><span>' + esc(S.fmtDT(s.t)) + ' · ' + esc(S.typeText(s.type)) +
-      (s.cor ? ' · ' + (s.rfd ? 'Refunded' : 'Corrected') : '') + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
+      (s.cor ? ' · ' + (s.rfd ? 'Refunded' : 'Void') : '') + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
     var lineAt = function (l) {
       var unit = l.price; (l.addons || []).forEach(function (a) { unit += a.p; });
       var meta = []; if (l.opt) meta.push(l.opt); (l.sel || []).forEach(function (x) { if (x.v) meta.push(x.v); }); (l.addons || []).forEach(function (a) { meta.push('+ ' + a.n); });
@@ -1003,12 +990,11 @@ MBShift.ready(function () {
     if (s.disc) h += '<div class="line"><div class="l1"><span>Discount</span><span class="num">-' + D.pesoShort(s.disc) + '</span></div></div>';
     h += '<div class="totalrow"><span>Total</span><span class="num">' + money(s.net) + '</span></div>' +
       '<div class="help2">' + payText(s) + (s.emp ? ' · ' + esc(s.emp) : '') + (s.fix ? ' · Correction of an earlier order' : '') + '</div>' +
-      (s.cor ? '<div class="help2">Marked ' + (s.rfd ? 'Refunded' : 'Corrected') + (s.corT ? ' on ' + esc(S.fmtDT(s.corT)) : '') + '. It is not counted in sales. ' + (s.rfd ? 'The money was returned.' : 'No money was returned.') + '</div>' : '') +
+      (s.cor ? '<div class="help2">Marked ' + (s.rfd ? 'Refunded' : 'Void') + (s.corT ? ' on ' + esc(S.fmtDT(s.corT)) : '') + '. It is not counted in sales. ' + (s.rfd ? 'The money was returned.' : 'No money was returned.') + '</div>' : '') +
       (s.bp || s.tb || s.own || s.cust ? '<div class="help2">' + [s.bp ? 'Beeper ' + esc(s.bp) : '', s.tb ? 'Table ' + esc(s.tb) : '', s.cust ? 'Customer: ' + esc(s.cust) : '', s.own ? "Owner's order" : ''].filter(Boolean).join(' · ') + '</div>' : '') + '</div>';
     var inOpen = !!(S.current() && s.shift === S.current().no);
     if (!s.cor && !inOpen) h = h.replace(/<\/div>$/, '') + '<div class="help2">This order is from a closed shift, so it cannot be corrected here.</div></div>';
-    h += '<div class="sh-foot">' + (!s.cor && S.current() ? '<button class="text-btn danger" id="ordRef">Refund</button>' : '') + (!s.cor && inOpen ? '<button class="text-btn danger" id="ordCor">Mark corrected</button><button class="secondary" id="ordFix">Correct order</button>' : '') +
-      (inOpen ? '<button class="text-btn danger" id="ordDel">Delete</button>' : '') +
+    h += '<div class="sh-foot">' + (!s.cor && S.current() ? '<button class="text-btn danger" id="ordRef">Refund</button>' : '') + (!s.cor && inOpen ? '<button class="text-btn danger" id="ordCor">Void</button><button class="secondary" id="ordFix">Correct order</button>' : '') +
       '<button class="primary" id="ordPrint">Print receipt</button></div>';
     $('sheet').innerHTML = h;
   }
@@ -1038,16 +1024,14 @@ MBShift.ready(function () {
     if (t.id === 'ordRef') {
       if (await S.refund(s.id)) { paintOrdBtn(); renderOrd(s.id); D.toast('Order refunded'); }
     } else if (t.id === 'ordCor') {
-      var rp = await S.correctPrompt({ title: 'Mark ' + saleLabel(s) + ' corrected', detail: money(s.net) + ' will be left out of the sales totals and the drawer. No money is returned. If the order was wrong, record the right one again.' });
+      var rp = await S.correctPrompt({ title: 'Void ' + saleLabel(s), detail: money(s.net) + ' will be left out of the sales totals and the drawer. No money is returned. If the order was wrong, record the right one again.' });
       if (rp.ok) {
-        var g1 = await MBGuard.ask({ title: 'Mark ' + saleLabel(s) + ' corrected', detail: money(s.net) + ' will be left out of the sales totals.' });
+        var g1 = await MBGuard.ask({ title: 'Void ' + saleLabel(s), detail: money(s.net) + ' will be left out of the sales totals.' });
         if (!g1.ok) return;
-        if (!S.markCorrected(s.id, rp.stock)) { D.toast('Could not mark this order corrected. Storage may be full.'); return; }
-        MBGuard.log('Corrected', saleLabel(s) + ' · ' + money(s.net), [rp.reason, g1.reason].filter(Boolean).join(' · '), { before: { status: 'active', pay: s.pay, net: s.net }, after: { status: 'corrected' } });
-        paintOrdBtn(); renderOrd(s.id); D.toast('Order marked corrected');
+        if (!S.markCorrected(s.id, rp.stock, false, false, rp.reason)) { D.toast('Could not mark this order corrected. Storage may be full.'); return; }
+        MBGuard.log('Void', saleLabel(s) + ' · ' + money(s.net), [rp.reason, g1.reason].filter(Boolean).join(' · '), { before: { status: 'active', pay: s.pay, net: s.net }, after: { status: 'corrected' } });
+        paintOrdBtn(); renderOrd(s.id); D.toast('Order voided');
       }
-    } else if (t.id === 'ordDel') {
-      deleteOrder(s);
     } else if (t.id === 'ordFix') {
       var rf = await S.correctPrompt({ title: 'Correct ' + saleLabel(s), detail: 'The order opens again so you can change it or pick the right payment method. The old order is marked Corrected when you complete the new one. No money is returned.', ok: 'Open order', noStock: true });
       if (!rf.ok) return;

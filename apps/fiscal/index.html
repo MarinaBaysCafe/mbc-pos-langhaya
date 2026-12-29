@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. -->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../../shared/js/errlog.js"></script>
+<script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js" data-manager-only></script>
+<script src="../../shared/js/quota.js"></script>
+<script src="../../shared/js/firebase-config.js"></script>
+<script src="../../shared/js/cloud.js" data-uses="sales,shifts"></script>
+<meta name="robots" content="noindex, nofollow">
+<title>BIR reports</title>
+<meta name="theme-color" content="#0d3a4e">
+<link rel="icon" type="image/png" href="../../shared/icons/favicon-32.png">
+<link rel="stylesheet" href="../../shared/css/app.css">
+<link rel="stylesheet" href="../../shared/css/wide.css">
+<link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
+</head>
+<body class="pg-narrow">
+<div class="app">
+  <div class="top">
+    <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
+    <div><b>Marina Bay's Cafe</b><span class="sub">BIR reports</span></div>
+    <nav class="apps" aria-label="Apps"><a href="../home/">Home</a></nav>
+  </div>
+  <main>
+    <p class="help" id="status"></p>
+    <h2>Z-reading</h2>
+    <p class="help">Run once at the end of the business day, after the last shift is closed. It cannot be undone.</p>
+    <div id="now"></div>
+    <button class="btn" id="zBtn">Close the day (Z-reading)</button>
+    <h2>Past Z-readings</h2>
+    <div id="zs"></div>
+    <h2>Export</h2>
+    <button class="btn" id="xJ">Sales journal (CSV)</button> <button class="btn" id="xL">Activity log (CSV)</button>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../../shared/js/receipt-logo.js"></script>
+<script src="../../shared/js/printer.js"></script>
+<script src="../../shared/js/menu-default.js"></script>
+<script src="../../shared/js/inventory-default.js"></script>
+<script src="../../shared/js/app-data.js"></script>
+<script src="../../shared/js/vault.js"></script>
+<script src="../../shared/js/version.js"></script>
+<script src="../../shared/js/problems.js"></script>
+<script src="../../shared/js/orderdb.js"></script>
+<script src="../../shared/js/fiscal.js"></script>
+<script src="../../shared/js/shift-lib.js"></script>
+<script src="../../shared/js/daily-inv.js"></script>
+<script src="../../shared/js/guard.js"></script>
+<script>
+MBShift.ready(function () {
+  var D = window.MBData, F = MBFiscal, S = MBShift, esc = D.esc;
+  function $(id) { return document.getElementById(id); }
+  function table(z) { return '<table class="rp-table">' + F.zRows(z).map(function (r) { return '<tr' + (/^(Net sales|New grand total)$/.test(r[0]) ? ' class="key"' : /^(Gross sales|VATable sales|Senior discounts|Previous grand total)$/.test(r[0]) ? ' class="gap"' : '') + '><td>' + esc(r[0]) + '</td><td style="text-align:right">' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>'; }
+  function print(z) {
+    MBPrinter.print('pos', function (p) {
+      var c = S.cafe(); p.logo(); p.center(c.regName || "MARINA BAY'S CAFE", { b: true }); if (c.tin) p.center('TIN ' + c.tin); if (c.min) p.center('MIN ' + c.min); if (c.serial) p.center('Serial no. ' + c.serial);
+      p.rule(); p.center('Z-READING', { b: true }); p.center(S.fmtDT(z.t)); p.rule();
+      F.zRows(z).forEach(function (r) { if (/^(Gross sales|VATable sales|Senior discounts|Previous grand total)$/.test(r[0])) p.rule(); p.row(r[0], r[1], { b: /^(Net sales|New grand total)$/.test(r[0]) }); });
+      p.rule();
+    }).then(function (m) { if (m) D.toast(m); }).catch(function () { D.toast('Could not print.'); });
+  }
+  function paint() {
+    F.reconcile(S.allSales());
+    var o = F.load(), miss = F.missing(S.cafe());
+    if (!o) { $('status').textContent = 'The fiscal ledger cannot be read. Do not sell; restore from a backup.'; $('zBtn').disabled = true; return; }
+    $('status').textContent = miss.length ? 'Slips print NOT A VALID INVOICE. Still missing in Printers: ' + miss.join(', ') + '.' : 'Seller details are complete. Slips print as invoices.';
+    var x = F.totals(); x.no = o.z + 1; $('now').innerHTML = table(x);
+    $('zs').innerHTML = o.zs.slice().reverse().map(function (z) { return '<details><summary>Z' + z.no + ' · ' + esc(S.fmtDT(z.t)) + '</summary>' + table(z) + '<button class="btn sm" data-z="' + z.no + '">Print</button></details>'; }).join('') || '<p class="help">None yet.</p>';
+  }
+  $('zs').addEventListener('click', function (e) { var n = e.target.getAttribute('data-z'); if (n) print(F.load().zs.filter(function (z) { return z.no === +n; })[0]); });
+  $('zBtn').onclick = async function () {
+    if (S.current()) { D.toast('End the open shift first.'); return; }
+    F.reconcile(S.allSales());
+    var last = F.load().zs.slice(-1)[0], again = last && S.phDate(last.t) === S.phDate(Date.now());
+    if (!await S.ask((again ? 'A Z-reading was already made today. ' : '') + 'Close the day? This cannot be undone.', 'Close the day', 'Z-reading')) return;
+    var z = F.zClose(S.lastUser()); if (!z) { D.toast('Could not save. Free some storage.'); return; }
+    paint(); print(z);
+  };
+  $('xJ').onclick = function () { F.reconcile(S.allSales()); D.download('sales-journal-' + S.phDate(Date.now()) + '.csv', F.journalCSV()); };
+  $('xL').onclick = function () { D.download('activity-log-' + S.phDate(Date.now()) + '.csv', F.logCSV(MBGuard.list(1e6))); };
+  paint();
+});
+</script>
+</body>
+</html>

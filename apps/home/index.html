@@ -58,10 +58,13 @@
   .checkbar { margin: 12px 16px 0; padding: 12px 14px; border: 1px solid #efc9c5; background: #fbeceb; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
   .checkbar a { color: var(--bad); font-weight: 650; text-decoration: none; white-space: nowrap; }
   .copy { margin: 0; padding: 18px 16px 24px; font-size: 12px; color: var(--muted); }
+  body.pg-home .today .bigbtn { margin: 10px 0 0; }
+  @media (min-width: 768px) { body.pg-home .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } body.pg-home .today .bigbtn { margin: 12px 0 0; } }
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
 <link rel="stylesheet" href="../../shared/css/ui.css">
+<style>@media (min-width: 768px) { html body.pg-home .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }</style>
 </head>
 <body class="pg-home">
 <div class="app">
@@ -75,34 +78,36 @@
     <section class="today">
       <div class="date" id="todayDate"></div>
       <div class="shiftcard" id="shiftCard"></div>
+      <a class="bigbtn" href="../pos/">Open point of sale</a>
       <div class="stats" id="stats" data-mgr></div>
     </section>
-    <a class="bigbtn" href="../pos/">Open point of sale</a>
-
     <div class="checkbar" id="checkBar" hidden></div>
     <div class="checkbar" id="bkBar" hidden></div>
     <div class="checkbar" id="probBar" hidden></div>
     <div class="checkbar" id="stockBar" hidden></div>
     <h2 class="sec">Every day</h2>
     <nav class="tiles">
+      <a class="tile" href="../receipts/"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><b>Receipts</b><span>Search, reprint, correct and share</span></a>
+      <a class="tile" href="../kitchen/"><svg viewBox="0 0 24 24"><path d="M4 14h16M5 14a7 7 0 0 1 14 0"/><path d="M8 18h8"/></svg><b>Kitchen</b><span>Food tickets for the kitchen screen</span></a>
+      <a class="tile" href="../shift/"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><b>Shift</b><span id="tShift">Start, end and review shifts</span></a>
       <a class="tile" href="../expenses/"><svg viewBox="0 0 24 24"><path d="M5 2v20l2.3-1.5L9.7 22l2.3-1.5 2.3 1.5 2.4-1.5L19 22V2l-2.3 1.5L14.3 2 12 3.5 9.7 2 7.3 3.5z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><b>Expenses</b><span id="tExp">Record what was spent</span></a>
-      <a class="tile" href="../reports/" data-mgr><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M9 11h6M9 15h6M9 7h4"/></svg><b>Reports</b><span>Items sold, tax, margin</span></a>
-      <a class="tile" href="../policies/"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><b>Policies</b><span>Privacy, terms, refunds</span></a>
-      <a class="tile" href="../stock/"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><b>Stock</b><span id="tStock">Waste, counts, levels</span></a>
       <a class="tile" href="../money-counter/"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg><b>Money counter</b><span id="tCount">Count the cash drawer</span></a>
-      <a data-mgr class="tile" href="../analytics/"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><b>Analytics</b><span id="tAna">Income vs expenses</span></a>
-      <a data-mgr class="tile" href="../calendar/"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><b>Calendar</b><span id="tCal">Every day at a glance</span></a>
+      <a class="tile" href="../stock/"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><b>Stock</b><span id="tStock">Waste, counts, levels</span></a>
     </nav>
 
-    <h2 class="sec">Manage</h2>
-    <nav class="links">
-      <a href="../shift/"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><div class="t"><b>Shift</b><span id="tShift">Start, end and review shifts</span></div><i>&#8250;</i></a>
-      <a href="../receipts/"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><div class="t"><b>Receipts</b><span>Search, reprint, correct and share</span></div><i>&#8250;</i></a>
-      <a href="../kitchen/"><svg viewBox="0 0 24 24"><path d="M4 14h16M5 14a7 7 0 0 1 14 0"/><path d="M8 18h8"/></svg><div class="t"><b>Kitchen</b><span>Food tickets for the kitchen screen</span></div><i>&#8250;</i></a>
-      <a href="../inventory/"><svg viewBox="0 0 24 24"><path d="M21 16V8l-9-5-9 5v8l9 5z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg><div class="t"><b>Inventory</b><span id="tInv">Stock list</span></div><i>&#8250;</i></a>
-      <a data-mgr href="../menu/"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><div class="t"><b>Menu</b><span id="tMenu">Items, sizes, prices</span></div><i>&#8250;</i></a>
-      <a data-mgr href="../recipes/"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><div class="t"><b>Recipes</b><span id="tRec">Ingredients and cost</span></div><i>&#8250;</i></a>
-      <a data-mgr href="../checks/"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg><div class="t"><b>Check data</b><span id="tChk">Find records that do not make sense</span></div><i>&#8250;</i></a>
+    <h2 class="sec" data-mgr>Sales and reports</h2>
+    <nav class="tiles" data-mgr>
+      <a class="tile" href="../reports/" data-mgr><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M9 11h6M9 15h6M9 7h4"/></svg><b>Reports</b><span>Items sold, tax, margin</span></a>
+      <a data-mgr class="tile" href="../analytics/"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><b>Analytics</b><span id="tAna">Income vs expenses</span></a>
+      <a data-mgr class="tile" href="../calendar/"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><b>Calendar</b><span id="tCal">Every day at a glance</span></a>
+      <a data-mgr class="tile" href="../fiscal/"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><b>BIR reports</b><span>Z-reading and exports</span></a>
+    </nav>
+
+    <h2 class="sec">Menu and stock</h2>
+    <nav class="tiles">
+      <a data-mgr class="tile" href="../menu/"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><b>Menu</b><span id="tMenu">Items, sizes, prices</span></a>
+      <a data-mgr class="tile" href="../recipes/"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><b>Recipes</b><span id="tRec">Ingredients and cost</span></a>
+      <a class="tile" href="../inventory/"><svg viewBox="0 0 24 24"><path d="M21 16V8l-9-5-9 5v8l9 5z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg><b>Inventory</b><span id="tInv">Stock list</span></a>
     </nav>
 
     <h2 class="sec">Settings</h2>
@@ -112,7 +117,10 @@
       <a href="../sync/"><svg viewBox="0 0 24 24"><path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg><div class="t"><b>Sync</b><span id="syncSub">Share data between phones</span></div><i>&#8250;</i></a>
       <a data-mgr href="../security/"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><div class="t"><b>Security</b><span>PIN lock for the apps</span></div><i>&#8250;</i></a>
       <a data-mgr href="../data/"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.7-4 3-9 3s-9-1.3-9-3M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/></svg><div class="t"><b>Backup and reset</b><span>Save a backup or start fresh</span></div><i>&#8250;</i></a>
+      <a data-mgr href="../checks/"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg><div class="t"><b>Check data</b><span id="tChk">Find records that do not make sense</span></div><i>&#8250;</i></a>
+      <a href="../policies/"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><div class="t"><b>Policies</b><span>Privacy, terms, refunds</span></div><i>&#8250;</i></a>
     </nav>
+
     <p class="copy">&copy; 2026 Marina Bay's Cafe. All rights reserved. <span id="appVer"></span></p>
   </main>
 </div>
@@ -125,6 +133,7 @@
 <script src="../../shared/js/version.js"></script>
 <script src="../../shared/js/problems.js"></script>
 <script src="../../shared/js/orderdb.js"></script>
+<script src="../../shared/js/fiscal.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/sheets.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>

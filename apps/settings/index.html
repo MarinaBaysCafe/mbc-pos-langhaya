@@ -60,7 +60,6 @@
     <h3>Discounts and VAT</h3>
     <div class="note">Shown as toggles when charging, and as quick buttons on an item in the order. Each can apply to the whole order or one item.</div>
     <div id="discs"></div><div class="row"><button class="add" id="addD">Add discount</button></div>
-    <label class="switch-row"><span class="t">Stack discounts<small>Several discounts on one order add up.</small></span><input type="checkbox" id="dStack"><span class="switch"></span></label>
     <div class="row">Manual discount above <input autocomplete="off" class="n" id="dLimit" type="number" inputmode="decimal" min="0" max="100"> % needs the PIN (0 = always)</div>
     <label class="switch-row"><span class="t">VAT-registered<small>PWD and Senior come off the VAT-free price. Receipts show a VAT line.</small></span><input type="checkbox" id="vatReg"><span class="switch"></span></label>
   </section>
@@ -124,7 +123,7 @@
   function paint() {
     var g = C.get();
     $('auto').checked = g.autoPrint;
-    $('dStack').checked = g.discRules.stack; $('dLimit').value = g.discRules.limitPct;
+    $('dLimit').value = g.discRules.limitPct;
     $('vatReg').checked = !!g.vatRegistered;
     $('tagAsk').checked = g.tags.ask;
     ['beeper', 'table'].forEach(function (k) {
@@ -145,7 +144,6 @@
   document.addEventListener('input', function (e) {
     var k = e.target.getAttribute('data-k'), i = +e.target.getAttribute('data-i'), g = C.get();
     if (e.target.id === 'auto') { g.autoPrint = e.target.checked; C.save(); return; }
-    if (e.target.id === 'dStack') { g.discRules.stack = e.target.checked; C.save(); return; }
     if (e.target.id === 'tagAsk') { g.tags.ask = e.target.checked; C.save(); return; }
     if (e.target.id === 'vatReg') { g.vatRegistered = e.target.checked; C.save(); return; }
     if (e.target.id === 'dLimit') { g.discRules.limitPct = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)); C.save(); return; }

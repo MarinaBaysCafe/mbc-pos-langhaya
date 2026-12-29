@@ -79,6 +79,7 @@
 <script src="../../shared/js/version.js"></script>
 <script src="../../shared/js/problems.js"></script>
 <script src="../../shared/js/orderdb.js"></script>
+<script src="../../shared/js/fiscal.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
 <script>
@@ -165,7 +166,7 @@ MBShift.ready(function () {
     function rows(o) { return Object.keys(o).map(function (k) { return { t: k, v: M.fromC(o[k]) }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 8); }
     function sub(t) { return '<h4>' + t + '</h4>'; }
     return '<div class="box"><h3>Discounts</h3><p class="why">' + N(M.fromC(tot)) + ' given on ' + cnt + (cnt === 1 ? ' order' : ' orders') +
-      (gross ? ' (' + (tot / M.toC(gross) * 100).toFixed(1) + '% of sales before discounts)' : '') + '. Corrected orders are not counted. The employee is the one who opened the shift.</p>' +
+      (gross ? ' (' + (tot / M.toC(gross) * 100).toFixed(1) + '% of sales before discounts)' : '') + '. Voided orders are not counted. The employee is the one who opened the shift.</p>' +
       sub('By type') + hbars(rows(byType), OUT, N) + sub('By employee') + hbars(rows(byEmp), OUT, N) + sub('By item') + hbars(rows(byItem), OUT, N) + '</div>';
   }
 
@@ -223,8 +224,8 @@ MBShift.ready(function () {
     }
     var dr = rowsOf(disc, function (k, x) { return { t: k, v: S.r2(x.v), s: x.n + (x.n === 1 ? ' order' : ' orders') }; });
     var rr = rowsOf(refs, function (k, x) { return { t: k, v: S.r2(x.v), s: x.n + (x.n === 1 ? ' order' : ' orders') }; });
-    h += box('Corrected orders and discounts by cashier', 'The cashier is the employee who opened the shift of the order. Corrected orders are counted on the day they were corrected.',
-      (dr.length || rr.length) ? sub('Discounts') + (dr.length ? hbars(dr, OUT, N) : '<p class="why">None.</p>') + sub('Corrected orders') + (rr.length ? hbars(rr, OUT, N) : '<p class="why">None.</p>') : '<p class="why">No discounts or corrected orders in this period.</p>');
+    h += box('Voided orders and discounts by cashier', 'The cashier is the employee who opened the shift of the order. Voided orders are counted on the day they were corrected.',
+      (dr.length || rr.length) ? sub('Discounts') + (dr.length ? hbars(dr, OUT, N) : '<p class="why">None.</p>') + sub('Voided orders') + (rr.length ? hbars(rr, OUT, N) : '<p class="why">None.</p>') : '<p class="why">No discounts or corrected orders in this period.</p>');
     return h;
   }
 

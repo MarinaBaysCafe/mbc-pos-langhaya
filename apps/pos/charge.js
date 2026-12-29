@@ -15,47 +15,34 @@
     function badAmt(v) { if (v === undefined || v === '' || v === null) return false; var n = parseFloat(v); return !isFinite(n) || n < 0 || n > MAXAMT; }
     function lastMethod() { try { return localStorage.getItem(PAY_KEY) || 'cash'; } catch (e) { return 'cash'; } }
     function rememberMethod(id) { try { localStorage.setItem(PAY_KEY, id); } catch (e) {} }
-    function isIdDisc(id) { return id === 'pwd' || id === 'senior'; }
-    /* VAT-registered: PWD and Senior come off the VAT-free price (MBMoney.exemptDiscount), one per item (they never stack).
-       Returns the other presets, the discount and the VAT taken off (centavos), what is due on the exempt items, and the records to save. */
-    function vatExempt(cfg, presets) {
-      var cart = ctx.cart(), out = { presets: presets, discC: 0, vatC: 0, dueC: 0, recs: [] };
-      if (!cfg.vatRegistered) return out;
-      var rate = Number(cfg.vatPct) || 12, seen = {};
-      out.presets = [];
-      presets.forEach(function (p) {
-        if (!isIdDisc(p.id)) { out.presets.push(p); return; }
-        var idx = p.scope === 'all' ? cart.map(function (l, i) { return i; }) : [p.scope], dc = 0;
-        idx.forEach(function (i) {
-          if (seen[i] || !cart[i]) return; seen[i] = 1;
-          var remC = MM.toC(ctx.lineTotal(cart[i])) - ctx.lineDiscC(cart[i]); if (remC <= 0) return;
-          var x = MM.exemptDiscount(remC, { vatRegistered: true, discPct: p.pct, vatPct: rate });
-          dc += x.discount; out.vatC += x.vatRemoved; out.dueC += x.due;
-        });
-        out.discC += dc;
-        if (dc > 0) out.recs.push({ id: p.id, name: p.name, pct: p.pct, item: p.scope === 'all' ? '' : cart[p.scope].name, amt: MM.fromC(dc), kind: 'preset' });
-      });
-      if (out.vatC > 0) out.recs.push({ id: 'vatx', name: 'VAT exempt', pct: 0, item: '', amt: MM.fromC(out.vatC), kind: 'vatx' });
+    // 'pwd' / 'senior' / '' : by id, or by name, because a discount added in Settings gets a random id
+    function idKind(d) {
+      if (d.id === 'pwd' || d.id === 'senior') return d.id;
+      return /senior/i.test(d.name || '') ? 'senior' : /\bpwd\b|disab/i.test(d.name || '') ? 'pwd' : '';
+    }
+    // PWD / Senior given on items in the order (set with the Discount button on the item)
+    function idDiscs() {
+      var out = [];
+      ctx.cart().forEach(function (l) { var d = l.ld; if (d && idKind(d) && !out.some(function (x) { return x.id === d.id; })) out.push({ id: d.id, name: d.name, type: idKind(d) }); });
       return out;
     }
     function payNums() {
-      var cart = ctx.cart(), cfg = CFG(), gross = S.r2(ctx.cartTotal()), presets = [];
-      Object.keys(pay.dsel).forEach(function (id) {
-        var pr = cfg.discounts.filter(function (x) { return x.id === id; })[0], sc = pay.dsel[id]; if (!pr) return;
-        presets.push({ id: id, name: pr.name, pct: pr.pct, scope: (sc === 'all' || !cart[sc]) ? 'all' : +sc });
+      var cart = ctx.cart(), cfg = CFG(), gross = S.r2(ctx.cartTotal()), rate = Number(cfg.vatPct) || 12, vatC = 0, dueC = 0;
+      function oneC(l) { return MM.toC(ctx.lineTotal(l) / l.qty); }
+      var od = MM.orderDiscount({ lines: cart.map(function (l) { return { totalC: MM.toC(ctx.lineTotal(l)), oneC: oneC(l), ld: l.ld || null }; }) });
+      // VAT-registered: PWD / Senior come off the VAT-free price of that one piece
+      if (cfg.vatRegistered) od.recs.forEach(function (r) {
+        if (!idKind(r)) return;
+        var x = MM.exemptDiscount(oneC(cart[r.line]), { vatRegistered: true, discPct: r.pct, vatPct: rate });
+        r.amtC = x.discount; od.lineC[r.line] = x.discount + x.vatRemoved; vatC += x.vatRemoved; dueC += x.due;
       });
-      var ex = vatExempt(cfg, presets); presets = ex.presets;
-      var v = pay.od ? amt(pay.disc) : 0;
-      // line discounts first, then the toggles and the "Other discount" on what is left (see MBMoney.orderDiscount)
-      var od = MM.orderDiscount({ lines: cart.map(function (l) { return { totalC: MM.toC(ctx.lineTotal(l)), ld: l.ld || null }; }), presets: presets,
-        manual: v > 0 ? { kind: pay.dt === 'pct' ? 'pct' : 'peso', value: v } : null, rules: { stack: !(cfg.discRules && cfg.discRules.stack === false) } });
-      var dC = Math.min(MM.toC(gross), od.totalC + ex.discC + ex.vatC), d = MM.fromC(dC), lineDisc = od.lineC.map(MM.fromC);
-      var recs = od.recs.map(function (r) { return { id: r.id, name: r.name, pct: r.pct, item: (typeof r.line === 'number' && cart[r.line]) ? cart[r.line].name : '', amt: MM.fromC(r.amtC), kind: r.kind }; });
-      recs = recs.concat(ex.recs);
+      var dC = od.lineC.reduce(function (t, c) { return t + c; }, 0), d = MM.fromC(dC), lineDisc = od.lineC.map(MM.fromC);
+      var recs = od.recs.map(function (r) { return { id: r.id, name: r.name, pct: r.pct, item: cart[r.line].name, amt: MM.fromC(r.amtC), kind: r.kind }; });
+      if (vatC > 0) recs.push({ id: 'vatx', name: 'VAT exempt', pct: 0, item: '', amt: MM.fromC(vatC), kind: 'vatx' });
       var vat = null;
       if (cfg.vatRegistered) {
-        var vr = Number(cfg.vatPct) || 12, vi = MM.vatSplit(Math.max(0, MM.toC(gross) - dC - ex.dueC), vr);
-        vat = { pct: vr, sales: MM.fromC(vi.net), amt: MM.fromC(vi.vat), exempt: MM.fromC(ex.dueC) };
+        var vi = MM.vatSplit(Math.max(0, MM.toC(gross) - dC - dueC), rate);
+        vat = { pct: rate, sales: MM.fromC(vi.net), amt: MM.fromC(vi.vat), exempt: MM.fromC(dueC) };
       }
       var net = S.r2(gross - d), nonCash = 0, cashIn = null, amts = {};
       cfg.methods.forEach(function (m) {
@@ -69,16 +56,15 @@
       });
       nonCash = S.r2(nonCash);
       var cashDue = S.r2(Math.max(0, net - nonCash)), tend = cashIn === null ? cashDue : cashIn;
-      var bad = badAmt(pay.od ? pay.disc : '') || cfg.methods.some(function (m) { return badAmt(pay.amt[m.id]); });
+      var bad = cfg.methods.some(function (m) { return badAmt(pay.amt[m.id]); });
       return { bad: bad, gross: gross, d: d, net: net, vat: vat, recs: recs, lineDisc: lineDisc, nonCash: nonCash, amts: amts, cashDue: cashDue, tend: tend, change: S.r2(tend - cashDue), over: nonCash > net + 0.004 };
     }
     // names of the PWD / Senior discounts that still miss the name or ID number on the ID
     function idMissing() {
-      var cfg = CFG(), miss = [];
-      Object.keys(pay.dsel).forEach(function (id) {
-        if (!isIdDisc(id)) return;
-        var x = pay.ids[id] || {}, pr = cfg.discounts.filter(function (z) { return z.id === id; })[0];
-        if (!String(x.name || '').trim() || !String(x.id || '').trim()) miss.push(pr ? pr.name : id);
+      var miss = [];
+      idDiscs().forEach(function (p) {
+        var x = pay.ids[p.id] || {};
+        if (!String(x.name || '').trim() || !String(x.id || '').trim()) miss.push(p.name);
       });
       return miss;
     }
@@ -104,7 +90,8 @@
       if (!S.current()) { openStart(); return; }
       var cfg = CFG(), m = lastMethod();
       if (!cfg.methods.some(function (x) { return x.id === m; })) m = 'cash';
-      pay = { dt: 'peso', od: false, disc: '', dsel: {}, amt: {}, ids: {}, ref: {}, method: m, split: false, owner: false };
+      window.MBBuyer = function (k, v) { if (pay && pay.buyer) pay.buyer[k] = v; };
+      pay = { buyer: {}, amt: {}, ids: {}, ref: {}, method: m, split: false, owner: false };
       var fx = ctx.fixing(), om = ownerMethod();
       if (fx && fx.own && om) { pay.prev = { method: m, split: false, amt: {} }; pay.owner = true; pay.method = om.id; }
       ctx.setMode('pay'); renderPay(); ctx.openSheet();
@@ -114,25 +101,12 @@
       var h = '<div class="sh-head"><div class="t"><b>Charge</b><span>Shift ' + esc(cur.no) + ' · ' + ctx.cartCount() + (ctx.cartCount() === 1 ? ' item' : ' items') + ' · ' + S.typeText(ctx.orderType()) +
         '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
       h += '<div class="totalrow"><span>Total</span><span class="num">' + money(n.gross) + '</span></div>';
-      cfg.discounts.forEach(function (pr) {
-        var on = pay.dsel[pr.id] !== undefined;
-        h += '<label class="check"><input type="checkbox" data-dp="' + esc(pr.id) + '"' + (on ? ' checked' : '') + '> ' + esc(pr.name) + ' ' + pr.pct + '%</label>';
-        if (on) {
-          h += '<div class="frow"><label>Apply ' + esc(pr.name) + ' to</label><select class="field" data-ds="' + esc(pr.id) + '"><option value="all">Whole order</option>' +
-            cart.map(function (l, i) { return '<option value="' + i + '"' + (String(pay.dsel[pr.id]) === String(i) ? ' selected' : '') + '>' + esc(l.name) + (l.opt ? ' (' + esc(l.opt) + ')' : '') + '</option>'; }).join('') + '</select></div>';
-          if (isIdDisc(pr.id)) {
-            var ix = pay.ids[pr.id] || {};
-            h += '<div class="frow"><label>' + esc(pr.name) + ' name</label><input class="field" data-idn="' + esc(pr.id) + '" type="text" maxlength="60" placeholder="Name on the ID" value="' + esc(ix.name || '') + '" autocomplete="off"></div>' +
-              '<div class="frow"><label>' + esc(pr.name) + ' ID number</label><input class="field" data-idi="' + esc(pr.id) + '" type="text" maxlength="40" placeholder="ID number" value="' + esc(ix.id || '') + '" autocomplete="off"></div>';
-          }
-        }
+      idDiscs().forEach(function (pr) {
+        var ix = pay.ids[pr.id] || {};
+        h += '<div class="frow"><label>' + esc(pr.name) + ' name</label><input class="field" data-idn="' + esc(pr.id) + '" type="text" maxlength="60" placeholder="Name on the ID" value="' + esc(ix.name || '') + '" autocomplete="off"></div>' +
+          '<div class="frow"><label>' + esc(pr.name) + ' ID number</label><input class="field" data-idi="' + esc(pr.id) + '" type="text" maxlength="40" placeholder="ID number" value="' + esc(ix.id || '') + '" autocomplete="off"></div>';
       });
       h += '<div class="err" id="idErr" role="alert" hidden></div>';
-      h += '<div class="help2" id="stackNote" hidden>Several discounts on the same part: only the biggest counts. To add them up, allow it in Settings.</div>';
-      h += '<label class="check"><input type="checkbox" data-od' + (pay.od ? ' checked' : '') + '> Other discount</label>';
-      if (pay.od) h += '<div class="frow"><label for="payDisc">Amount</label><div class="seg2"><button data-dt="peso" class="' + (pay.dt === 'peso' ? 'on' : '') + '">₱</button>' +
-        '<button data-dt="pct" class="' + (pay.dt === 'pct' ? 'on' : '') + '">%</button></div>' +
-        '<input class="field num" id="payDisc" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="' + esc(pay.disc) + '"></div>';
       h += '<div class="totalrow"><span>Discount</span><span class="num" id="payDiscAmt"></span></div>';
       h += '<div class="totalrow"><span>To pay</span><span class="num" id="payNet"></span></div>';
       if (!pay.split) {
@@ -155,6 +129,9 @@
       h += '<div class="err" id="amtErr" role="alert" hidden></div>';
       if (ownerMethod()) h += '<div class="ownrow"><button type="button" class="ownbtn' + (pay.owner ? ' on' : '') + '" data-own="1" aria-pressed="' + !!pay.owner + '">' + (pay.owner ? '&#10003; ' : '') + 'Owner\'s order</button>' +
         (pay.owner ? '<span class="ownnote">Paid by ' + esc(ownerMethod().name) + '. The name on the order stays the customer name.</span>' : '') + '</div>';
+      h += '<details class="ownrow"><summary>Buyer details for the invoice (optional)</summary>' + [['name', 'Name', 80], ['tin', 'TIN', 20], ['address', 'Address', 160]].map(function (f) {
+        return '<input class="field full" data-buyer="' + f[0] + '" placeholder="Buyer ' + f[1] + '" aria-label="Buyer ' + f[1] + '" maxlength="' + f[2] + '" autocomplete="off" value="' + esc((pay.buyer || {})[f[0]] || '') + '">';
+      }).join('') + '</details>';
       h += '</div><div class="sh-foot"><button class="text-btn" data-close>Cancel</button><button class="primary" id="payGo"></button></div>';
       $('sheet').innerHTML = h; refreshPay();
       var f = $('pm-cash') || $('sheet').querySelector('input[type=text], input[type=number]'); if (f) f.focus();
@@ -169,12 +146,7 @@
       var m = CFG().methods.filter(function (x) { return x.id === pay.method; })[0]; return m ? m.name : 'Cash';
     }
     function refreshPay() {
-      var cart = ctx.cart(), n = payNums(), sn = $('stackNote'), cfg = CFG();
-      if (sn) {          // stacking is switched off in Settings and two toggles cover the same part
-        var grp = {}, many = false, off = !!(cfg.discRules && cfg.discRules.stack === false);
-        Object.keys(pay.dsel).forEach(function (id) { var sc = pay.dsel[id], key = (sc === 'all' || !cart[sc]) ? 'all' : String(sc); grp[key] = (grp[key] || 0) + 1; if (grp[key] > 1) many = true; });
-        sn.hidden = !(many && off);
-      }
+      var n = payNums(), cfg = CFG();
       cfg.methods.forEach(function (m) { var r = $('prw-' + m.id); if (r) r.hidden = !(n.amts[m.id] > 0); });
       var miss = idMissing(), er = $('idErr');
       er.hidden = !miss.length; er.textContent = miss.length ? 'Enter the name and ID number for ' + miss.join(' and ') + '.' : '';
@@ -185,7 +157,6 @@
       if (cl) {
         cl.textContent = n.over ? 'Over by' : short ? 'Still needed' : 'Change';
         $('payChange').textContent = money(n.over ? n.nonCash - n.net : Math.abs(n.change));
-        $('payChange').style.color = '';
         var cb = $('chgBox'); if (cb) cb.classList.toggle('warn', short || n.over);
       }
     }
@@ -255,7 +226,7 @@
         function done(a) { d.removeEventListener('click', click); d.removeEventListener('keydown', key); d.remove(); resolve({ action: a, bp: a === 'ok' ? bp : 0, tb: a === 'ok' ? tb : 0 }); }
         function click(e) {
           var b = e.target.closest('button'); if (!b) return;
-          if (b.hasAttribute('data-tgnum') || b.hasAttribute('data-tgn')) {
+          if (b.hasAttribute('data-tgn')) {
             var k = b.getAttribute('data-tgk'), n = +b.getAttribute('data-tgn');
             if (k === 'bp') bp = bp === n ? 0 : n; else tb = tb === n ? 0 : n;
             paint(); return;
@@ -285,22 +256,11 @@
       if (n.bad) { D.toast('An amount is not allowed'); return; }
       if (n.over) { D.toast('Non-cash amounts are more than the total'); return; }
       if (n.tend < n.cashDue) { D.toast('Cash received is less than the amount due'); return; }
-      var ids = [];
-      Object.keys(pay.dsel).forEach(function (id) {
-        if (!isIdDisc(id)) return;
-        var x = pay.ids[id] || {};
-        ids.push({ type: id, name: String(x.name || '').trim(), id: String(x.id || '').trim() });
-      });
+      var ids = idDiscs().map(function (p) { var x = pay.ids[p.id] || {}; return { type: p.type, name: String(x.name || '').trim(), id: String(x.id || '').trim() }; });
       charging = true; var goBtn = $('payGo'); if (goBtn) goBtn.disabled = true;
       try {
         if (!(await confirmBox('Read the order back', readBackHtml(cart, n), 'Yes, that is right'))) return;
         if (!(await confirmBox('Confirm payment', payHtml(n), 'Charge'))) return;
-        var manual = n.recs.some(function (r) { return r.id === 'manual'; }), why = '';
-        if (manual) {
-          var g = await MBGuard.ask({ title: 'Manual discount', detail: 'This order has an "Other discount". Total discount ' + money(n.d) + '.' });
-          if (!g.ok) return;
-          why = g.reason;
-        }
         // large money: ask once more before the sale is saved
         if (n.change >= BIG_CHANGE || (n.cashDue > 0 && n.change >= 1000 && n.tend >= n.cashDue * 10)) {
           if (!(await S.ask('Cash received ' + money(n.tend) + ', amount due ' + money(n.cashDue) + ', change ' + money(n.change) + '.', 'Yes, charge', 'Large change. Is this right?'))) return;
@@ -322,16 +282,15 @@
         var fixing = ctx.fixing(), removed = ctx.removed();
         var sig = JSON.stringify(cart) + '|' + n.net + '|' + n.tend + '|' + JSON.stringify(n.amts || {});
         if (!oidRec || oidRec.sig !== sig) oidRec = { sig: sig, id: S.newId('sale') };
-        var sale = S.makeSale(cart, { oid: oidRec.id, disc: n.d, discs: n.recs, lineDisc: n.lineDisc, splits: splits, type: ctx.orderType(), cust: ctx.cust(), ids: ids, vat: n.vat, bp: tg.bp, tb: tg.tb, own: pay.owner });
+        var sale = S.makeSale(cart, { oid: oidRec.id, disc: n.d, discs: n.recs, lineDisc: n.lineDisc, splits: splits, type: ctx.orderType(), cust: ctx.cust(), ids: ids, vat: n.vat, bp: tg.bp, tb: tg.tb, own: pay.owner, buyer: pay.buyer, vatReg: cfg.vatRegistered });
         if (fixing) sale.fix = fixing.id;
         if (removed.length) sale.removed = removed.slice(0, 30);     // items taken out of the order before it was paid
         if (!S.addSale(sale)) { D.toast('Could not save the sale. The phone storage is full. The order is still here. Save a backup in Data and free some space.'); return; }
         oidRec = null;
         // one short warning when this order took an item down to its low limit. It never stops or slows the sale (local data only, after the order is saved).
         try { var crs = window.MBStock ? MBStock.crossings(sale) : []; if (crs.length) setTimeout(function () { D.toast('Low stock: ' + crs.slice(0, 3).map(function (c) { return MBStock.label(c.key).replace(/^[^·]*· /, ''); }).join(', ') + (crs.length > 3 ? ' and more' : '') + '. Tell a manager.'); }, 1200); } catch (e) {}
-        if (manual) MBGuard.log('Manual discount', (sale.rno || 'Order ' + sale.n) + ' · discount ' + money(n.d) + ' of ' + money(n.gross), why, { before: { discount: 0, net: n.gross }, after: { discount: n.d, net: sale.net } });
         sale.lines.forEach(function (l) { if (l.disc && !l.di) MBGuard.log('Manual discount', (sale.rno || 'Order ' + sale.n) + ' · ' + l.name + ' · -' + money(l.disc), l.dr || '', { before: { line: money(l.price * l.qty) }, after: { line: money(l.price * l.qty - l.disc) } }); });
-        if (fixing && !S.markCorrected(fixing.id, true, true)) D.toast('New order saved, but the old one could not be marked corrected. Mark it corrected in Orders.');
+        if (fixing && !S.markCorrected(fixing.id, true, true)) D.toast('New order saved, but the old one could not be voided. Void it in Orders.');
         var kr = window.MBKitchen ? MBKitchen.send(sale) : { ok: true };
         if (!kr.ok) D.toast('The kitchen ticket could not be saved. Storage may be full.');
         lastSale = sale; printed = {}; ctx.finishOrder(); storageNudge();
@@ -432,7 +391,6 @@
     $('sheet').addEventListener('click', function (e) {
       var t = e.target, mode = ctx.mode();
       if (mode === 'pay') {
-        var dt = t.closest('button[data-dt]'); if (dt) { pay.dt = dt.getAttribute('data-dt'); renderPay(); return; }
         var mt = t.closest('button[data-meth]'); if (mt) { pay.method = mt.getAttribute('data-meth'); pay.amt = {}; pay.owner = false; rememberMethod(pay.method); renderPay(); return; }
         if (t.closest('button[data-own]')) { toggleOwner(); return; }
         var sp = t.closest('button[data-split]');
@@ -461,8 +419,7 @@
     });
     $('sheet').addEventListener('input', function (e) {
       if (ctx.mode() !== 'pay') return;
-      if (e.target.id === 'payDisc') { pay.disc = e.target.value; refreshPay(); }
-      else if (e.target.getAttribute('data-pm')) { pay.amt[e.target.getAttribute('data-pm')] = e.target.value; refreshPay(); }
+      if (e.target.getAttribute('data-pm')) { pay.amt[e.target.getAttribute('data-pm')] = e.target.value; refreshPay(); }
       else if (e.target.getAttribute('data-idn') || e.target.getAttribute('data-idi')) {
         var ik = e.target.getAttribute('data-idn') || e.target.getAttribute('data-idi');
         pay.ids[ik] = pay.ids[ik] || {}; pay.ids[ik][e.target.getAttribute('data-idn') ? 'name' : 'id'] = e.target.value;
@@ -470,13 +427,8 @@
       }
       else if (e.target.getAttribute('data-pr')) pay.ref[e.target.getAttribute('data-pr')] = e.target.value;
     });
-    $('sheet').addEventListener('change', function (e) {
-      if (ctx.mode() !== 'pay') return;
-      var dp = e.target.getAttribute('data-dp'), ds = e.target.getAttribute('data-ds');
-      if (dp) { if (e.target.checked) pay.dsel[dp] = 'all'; else delete pay.dsel[dp]; renderPay(); }
-      else if (ds) { pay.dsel[ds] = e.target.value; renderPay(); }
-      else if (e.target.hasAttribute('data-od')) { pay.od = e.target.checked; renderPay(); }
-    });
     return { open: openCharge, payText: payText };
   }
+  // buyer boxes keep their text when the pay screen is redrawn
+  document.addEventListener('input', function (e) { var k = e.target && e.target.getAttribute && e.target.getAttribute('data-buyer'); if (k && window.MBBuyer) window.MBBuyer(k, e.target.value); });
 })();
